@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>HSE KPI Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0b0f1a;--surface:#111827;--s2:#1a2235;--s3:#1f2a40;
+  --border:#1e2d45;--b2:#2a3d5a;
+  --text:#e8edf5;--muted:#7a8ba8;--hint:#4a5a72;
+  --blue:#3b9eff;--green:#22c87a;--amber:#f5a623;--red:#ff4d4d;--purple:#8b7ff5;--teal:#1dd6c8;
+  --card-bg:#111827;--input-bg:#0b0f1a;
+  --font:'DM Sans',sans-serif;--mono:'Space Mono',monospace;
+}
+[data-theme="light"]{
+  --bg:#f0f4f8;--surface:#ffffff;--s2:#f7f9fc;--s3:#edf2f7;
+  --border:#d1dbe8;--b2:#b8c9dc;
+  --text:#1a2235;--muted:#5a6e87;--hint:#8a9db5;
+  --card-bg:#ffffff;--input-bg:#f7f9fc;
+}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;transition:background .25s,color .25s}
+button,input,select,textarea{font-family:var(--font)}
+button{cursor:pointer}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--b2);border-radius:3px}
+
+/* HEADER */
+#hdr{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;position:sticky;top:0;z-index:300;transition:background .25s}
+#hdr-inner{display:flex;align-items:center;justify-content:space-between;height:60px;gap:10px}
+.hdr-left{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.site-title{font-family:var(--mono);font-weight:700;font-size:13px;letter-spacing:1.4px}
+.site-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.hdr-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.nav{display:flex;gap:4px;flex-wrap:wrap}
+.nb{padding:6px 13px;border-radius:7px;border:1px solid var(--b2);background:transparent;color:var(--muted);font-size:12px;font-weight:500;transition:all .15s;white-space:nowrap}
+.nb.on{border-color:var(--blue);background:rgba(59,158,255,.1);color:var(--blue)}
+.nb:hover:not(.on){background:var(--s2);color:var(--text)}
+.icon-btn{width:34px;height:34px;border-radius:8px;border:1px solid var(--b2);background:transparent;color:var(--muted);font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.icon-btn:hover{background:var(--s2);color:var(--text)}
+.rep-badge{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:7px;border:1px solid var(--b2);background:var(--s2);font-size:12px;color:var(--muted);white-space:nowrap}
+.rep-badge strong{color:var(--blue)}
+
+/* VIEWS */
+.view{display:none;padding:22px 24px;animation:fi .2s ease}
+.view.on{display:block}
+@keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* SECTION */
+.sec{font-family:var(--mono);font-size:10px;font-weight:700;color:var(--muted);letter-spacing:1.8px;text-transform:uppercase;margin-bottom:11px;display:flex;align-items:center;gap:8px}
+.sec::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ALERT BAR */
+.alert-bar{display:flex;align-items:center;gap:12px;padding:12px 17px;border-radius:10px;margin-bottom:18px;font-size:13px;font-weight:500;line-height:1.4}
+.alert-bar.red{background:rgba(255,77,77,.08);border:1px solid rgba(255,77,77,.28);color:#ff8080}
+.alert-bar.amber{background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.28);color:#f5c87a}
+.alert-bar.green{background:rgba(34,200,122,.08);border:1px solid rgba(34,200,122,.28);color:#5ddba0}
+
+/* STATUS LEGEND */
+.status-legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:18px;padding:10px 15px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:12px;color:var(--muted);align-items:center}
+.sl{display:flex;align-items:center;gap:5px}
+.sl-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+/* ── SAFETY SCORE GAUGE ── */
+.gauge-panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:26px 32px 20px;display:flex;align-items:center;gap:32px;flex-wrap:wrap;justify-content:center;margin-bottom:22px;position:relative;overflow:hidden}
+.gauge-panel::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% -10%,rgba(34,200,122,.05),transparent 65%);pointer-events:none;transition:background .8s}
+.gauge-panel.g-amber::after{background:radial-gradient(ellipse at 50% -10%,rgba(245,166,35,.07),transparent 65%)}
+.gauge-panel.g-red::after{background:radial-gradient(ellipse at 50% -10%,rgba(255,77,77,.08),transparent 65%)}
+.gauge-svg-wrap{position:relative;width:200px;height:118px;flex-shrink:0}
+.gauge-score-overlay{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
+.gauge-big-num{font-family:var(--mono);font-size:38px;font-weight:700;line-height:1;transition:color .6s}
+.gauge-big-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-top:2px}
+.gauge-info{flex:1;min-width:200px}
+.gauge-verdict{font-size:18px;font-weight:600;margin-bottom:5px}
+.gauge-sub-text{font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:12px}
+.gauge-breakdown{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.gbd{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+.gbd-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.gbd-val{font-family:var(--mono);font-weight:700;margin-left:auto;padding-left:8px}
+
+/* ZERO HARM */
+.zero-harm{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:11px;margin-bottom:22px}
+.zh-card{background:var(--s2);border:1px solid var(--border);border-radius:12px;padding:15px 17px;text-align:center;position:relative;overflow:hidden}
+.zh-card::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 0%,rgba(34,200,122,.05),transparent 70%);pointer-events:none}
+.zh-card.danger::before{background:radial-gradient(circle at 50% 0%,rgba(255,77,77,.08),transparent 70%)}
+.zh-icon{font-size:22px;margin-bottom:4px}
+.zh-num{font-family:var(--mono);font-size:28px;font-weight:700;color:var(--green);line-height:1}
+.zh-card.danger .zh-num{color:var(--red)}
+.zh-label{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.4}
+.particles-canvas{position:absolute;inset:0;pointer-events:none;z-index:2}
+
+/* SUMMARY */
+.summary-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:9px;margin-bottom:22px}
+.sum-card{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:12px 14px;text-align:center}
+.sum-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:5px;line-height:1.3}
+.sum-val{font-family:var(--mono);font-size:18px;font-weight:700}
+
+/* GROUP TABS */
+.gtabs{display:flex;gap:5px;margin-bottom:16px;flex-wrap:wrap}
+.gtab{padding:5px 14px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--hint);font-size:12px;font-weight:500;transition:all .15s}
+.gtab.on{background:var(--s2);border-color:var(--b2);color:var(--text)}
+
+/* ── FLIP KPI CARDS ── */
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(182px,1fr));gap:10px;margin-bottom:24px}
+.flip-wrap{perspective:1000px;height:185px;border-radius:11px}
+.flip-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.4,0,.2,1);border-radius:11px}
+.flip-wrap.flipped .flip-inner{transform:rotateY(180deg)}
+.flip-front,.flip-back{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:11px;padding:13px 15px}
+.flip-back{transform:rotateY(180deg);display:flex;flex-direction:column;gap:5px}
+.flip-back-hdr{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.flip-back-chart{flex:1;position:relative;min-height:0}
+.flip-back-foot{font-size:10px;color:var(--hint);text-align:center;flex-shrink:0}
+/* card status colors apply to both faces */
+.s-red{background:rgba(255,77,77,.07);border:1px solid rgba(255,77,77,.26)}
+.s-amber{background:rgba(245,166,35,.07);border:1px solid rgba(245,166,35,.26)}
+.s-green{background:rgba(34,200,122,.07);border:1px solid rgba(34,200,122,.26)}
+.s-blue{background:rgba(59,158,255,.05);border:1px solid rgba(59,158,255,.18)}
+.s-anomaly{background:rgba(139,127,245,.07);border:1px solid rgba(139,127,245,.3)}
+/* top color bar */
+.flip-front::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:11px 11px 0 0}
+.s-red .flip-front::before,.flip-front.s-red::before{background:var(--red)}
+.s-amber .flip-front::before,.flip-front.s-amber::before{background:var(--amber)}
+.s-green .flip-front::before,.flip-front.s-green::before{background:var(--green)}
+.s-blue .flip-front::before,.flip-front.s-blue::before{background:var(--blue)}
+.s-anomaly .flip-front::before,.flip-front.s-anomaly::before{background:var(--purple)}
+.flip-wrap.active-card .flip-front{box-shadow:inset 0 0 0 2px rgba(59,158,255,.45)}
+.c-icon{font-size:17px;margin-bottom:3px}
+.c-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;line-height:1.3;margin-bottom:5px}
+.c-val{font-family:var(--mono);font-size:22px;font-weight:700;line-height:1;margin-bottom:4px}
+.c-val.red{color:var(--red)}.c-val.amber{color:var(--amber)}.c-val.green{color:var(--green)}.c-val.blue{color:var(--blue)}
+.c-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;padding:2px 7px;border-radius:20px;margin-bottom:3px}
+.c-badge.red{background:rgba(255,77,77,.15);color:#ff8080}.c-badge.amber{background:rgba(245,166,35,.15);color:#f5c87a}
+.c-badge.green{background:rgba(34,200,122,.15);color:#5ddba0}.c-badge.blue{background:rgba(59,158,255,.15);color:var(--blue)}
+.c-mom{font-size:11px;margin-bottom:3px}
+.up-bad{color:var(--red)}.up-good{color:var(--green)}.dn-bad{color:var(--red)}.dn-good{color:var(--green)}.nc{color:var(--hint)}
+.c-gauge-bar{height:4px;background:var(--border);border-radius:2px;margin:5px 0;overflow:hidden}
+.c-gauge-fill{height:100%;border-radius:2px;transition:width .4s}
+.c-anomaly-tag{font-size:10px;color:#b8b0f8;margin-top:2px}
+.c-forecast-tag{font-size:10px;color:var(--purple);margin-top:2px}
+.c-responsible{font-size:10px;color:var(--hint);margin-top:2px}
+.c-tgt{font-size:10px;color:var(--hint);margin-top:2px}
+.c-tgt .ta{color:rgba(245,166,35,.6)}.c-tgt .tr{color:rgba(255,77,77,.6)}
+/* counter pop */
+@keyframes cPop{0%{transform:scale(1.1)}100%{transform:scale(1)}}
+.count-pop{animation:cPop .18s ease-out}
+
+/* CHART PANEL */
+.chart-panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 22px;margin-bottom:14px}
+.chart-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;gap:10px}
+.chart-title{font-size:14px;font-weight:600}.chart-desc{font-size:12px;color:var(--muted);margin-top:2px}
+.s-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:20px;font-size:12px;font-weight:600}
+.s-pill.red{background:rgba(255,77,77,.15);border:1px solid rgba(255,77,77,.3);color:#ff8080}
+.s-pill.amber{background:rgba(245,166,35,.15);border:1px solid rgba(245,166,35,.3);color:#f5c87a}
+.s-pill.green{background:rgba(34,200,122,.15);border:1px solid rgba(34,200,122,.3);color:#5ddba0}
+.s-pill.blue{background:rgba(59,158,255,.15);border:1px solid rgba(59,158,255,.3);color:var(--blue)}
+.year-btns{display:flex;gap:5px;flex-wrap:wrap}
+.ybtn{padding:4px 11px;border-radius:6px;font-size:12px;font-weight:500;border:1px solid var(--b2);background:transparent;color:var(--hint);transition:all .15s}
+.ybtn.on{background:rgba(59,158,255,.15);border-color:var(--blue);color:var(--blue)}
+.chart-wrap{position:relative;width:100%}
+.chart-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px;padding-top:11px;border-top:1px solid var(--border)}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.legend-dot{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+.chart-2col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:700px){.chart-2col{grid-template-columns:1fr}}
+
+/* PERIOD TABS */
+.period-tabs{display:flex;gap:0;margin-bottom:18px;border:1px solid var(--b2);border-radius:8px;overflow:hidden;width:fit-content}
+.ptab{padding:7px 15px;background:transparent;border:none;color:var(--muted);font-size:12px;font-weight:500;transition:all .15s;border-right:1px solid var(--b2);white-space:nowrap}
+.ptab:last-child{border-right:none}
+.ptab.on{background:var(--s2);color:var(--text)}
+
+/* HEATMAP */
+.heatmap-grid{display:grid;gap:3px;font-size:11px}
+.hm-header{padding:5px 4px;text-align:center;color:var(--hint);font-size:10px}
+.hm-label{padding:5px 8px;color:var(--muted);font-size:11px;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-cell{padding:5px 4px;border-radius:4px;text-align:center;font-family:var(--mono);font-size:10px;transition:opacity .15s}
+.hm-cell:hover{opacity:.75}
+.hm-0{background:rgba(59,158,255,.06);color:var(--hint)}.hm-green{background:rgba(34,200,122,.22);color:#5ddba0}
+.hm-amber{background:rgba(245,166,35,.28);color:#f5c87a}.hm-red{background:rgba(255,77,77,.28);color:#ff8080}
+.hm-anomaly{background:rgba(139,127,245,.3);color:#b8b0f8}
+
+/* LAGGING/LEADING */
+.ll-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:700px){.ll-grid{grid-template-columns:1fr}}
+.ll-panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+.ll-title{font-size:13px;font-weight:600;margin-bottom:3px}
+.ll-sub{font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.4}
+.ll-row{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.ll-name{font-size:12px;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ll-bar-bg{flex:1;height:5px;background:var(--border);border-radius:3px;overflow:hidden}
+.ll-bar-fill{height:100%;border-radius:3px}
+.ll-val{font-family:var(--mono);font-size:12px;font-weight:700;flex-shrink:0;width:40px;text-align:right}
+
+/* BREACH LOG */
+.breach-log{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.breach-log-hdr{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.breach-entry{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid rgba(30,45,69,.35);font-size:13px}
+.breach-entry:last-child{border-bottom:none}
+.be-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.be-metric{font-weight:500;flex:1}
+.be-detail{color:var(--muted);font-size:12px}
+.be-badge{font-size:11px;padding:2px 8px;border-radius:10px;font-weight:600}
+.be-badge.red{background:rgba(255,77,77,.15);color:#ff8080}.be-badge.amber{background:rgba(245,166,35,.15);color:#f5c87a}
+.no-breaches{padding:22px;text-align:center;color:var(--muted);font-size:13px}
+
+/* TARGET PROGRESS */
+.target-progress{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.tp-row{display:flex;align-items:center;gap:11px;margin-bottom:11px}
+.tp-row:last-child{margin-bottom:0}
+.tp-icon{font-size:15px;flex-shrink:0}
+.tp-name{font-size:12px;color:var(--muted);width:155px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp-bar-bg{flex:1;height:7px;background:var(--border);border-radius:4px;overflow:hidden}
+.tp-bar-fill{height:100%;border-radius:4px;transition:width .4s}
+.tp-val{font-family:var(--mono);font-size:12px;width:75px;text-align:right;flex-shrink:0}
+
+/* ANOMALY PANEL */
+.anomaly-panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.anomaly-hdr{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.anomaly-entry{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid rgba(30,45,69,.35);font-size:13px}
+.anomaly-entry:last-child{border-bottom:none}
+
+/* DATA TABLE */
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.table-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead tr{background:var(--bg);border-bottom:1px solid var(--border)}
+th{padding:10px 11px;text-align:right;color:var(--hint);font-weight:500;font-size:10px;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
+th:first-child{text-align:left;font-family:var(--mono);position:sticky;left:0;background:var(--bg)}
+td{padding:9px 11px;text-align:right;border-bottom:1px solid rgba(30,45,69,.35);white-space:nowrap}
+td:first-child{text-align:left;font-family:var(--mono);font-weight:700;color:var(--muted);position:sticky;left:0;background:var(--surface)}
+tr:hover td{background:var(--s2)}tr:hover td:first-child{background:var(--s2)}
+.total-row td{background:var(--bg)!important;font-weight:600;border-top:2px solid var(--b2);font-size:11px}
+.vr{color:#ff8080}.va{color:#f5c87a}.vg{color:#5ddba0}.vb{color:var(--blue)}.vz{color:var(--hint)}.v-anom{color:#b8b0f8;font-weight:700}
+.tbl-act{display:flex;gap:4px;justify-content:center}
+.btn-edit{padding:3px 9px;background:rgba(59,158,255,.1);border:1px solid rgba(59,158,255,.28);color:var(--blue);border-radius:5px;font-size:11px}
+.btn-clr{padding:3px 9px;background:rgba(255,77,77,.1);border:1px solid rgba(255,77,77,.28);color:var(--red);border-radius:5px;font-size:11px}
+.btn-edit:hover{background:rgba(59,158,255,.2)}.btn-clr:hover{background:rgba(255,77,77,.2)}
+.rep-hl{background:rgba(59,158,255,.06)!important}.future-row td{opacity:.4}
+
+/* DM CONTROLS */
+.dm-ctrl{display:flex;align-items:center;gap:9px;margin-bottom:16px;flex-wrap:wrap}
+.dm-in{background:var(--input-bg);border:1px solid var(--b2);border-radius:8px;padding:7px 11px;color:var(--text);font-size:13px;width:108px;outline:none}
+.dm-in:focus{border-color:var(--blue)}
+.btn-add{padding:7px 14px;background:rgba(59,158,255,.1);border:1px solid rgba(59,158,255,.28);color:var(--blue);border-radius:8px;font-size:13px;font-weight:500}
+.btn-add:hover{background:rgba(59,158,255,.2)}
+.ytabs{display:flex;gap:5px;flex-wrap:wrap}
+.ytab{display:flex}
+.ytab-m{padding:7px 14px;border-radius:8px 0 0 8px;font-size:13px;font-weight:500;border:1px solid var(--b2);border-right:none;background:transparent;color:var(--muted);transition:all .15s}
+.ytab-m.on{border-color:var(--blue);background:rgba(59,158,255,.1);color:var(--blue)}
+.ytab-d{padding:7px 8px;border-radius:0 8px 8px 0;border:1px solid var(--b2);background:transparent;color:var(--red);font-size:11px}
+.ytab-d:hover{background:rgba(255,77,77,.1)}
+
+/* SUB TABS */
+.sub-tabs{display:flex;gap:0;margin-bottom:20px;border:1px solid var(--b2);border-radius:8px;overflow:hidden;width:fit-content;flex-wrap:wrap}
+.stab{padding:7px 16px;background:transparent;border:none;color:var(--muted);font-size:13px;font-weight:500;transition:all .15s;border-right:1px solid var(--b2);white-space:nowrap}
+.stab:last-child{border-right:none}
+.stab.on{background:var(--s2);color:var(--text)}
+.stab:hover:not(.on){background:var(--s3);color:var(--text)}
+
+/* TARGETS */
+.tgt-info{background:rgba(59,158,255,.05);border:1px solid rgba(59,158,255,.18);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:var(--muted);line-height:1.6}
+.tgt-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.tgt-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tgt-tbl thead tr{background:var(--bg);border-bottom:1px solid var(--border)}
+.tgt-tbl th{padding:10px 14px;text-align:left;color:var(--hint);font-weight:500;font-size:10px;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
+.tgt-tbl th:not(:first-child){text-align:center}
+.tgt-tbl td{padding:9px 14px;border-bottom:1px solid rgba(30,45,69,.35);vertical-align:middle}
+.tgt-tbl td:not(:first-child){text-align:center}
+.tgt-tbl tr:hover td{background:var(--s2)}
+.tgt-tbl tr:last-child td{border-bottom:none}
+.tgt-sec-row td{background:var(--bg);font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;padding:7px 14px;border-bottom:1px solid var(--border)}
+.tgt-in{width:78px;background:var(--input-bg);border:1px solid var(--b2);border-radius:7px;padding:5px 9px;color:var(--text);font-size:13px;text-align:center;outline:none;transition:border-color .15s}
+.tgt-in:focus{border-color:var(--blue)}.tgt-in.ai:focus{border-color:var(--amber)}.tgt-in.ri:focus{border-color:var(--red)}
+.tgt-in-name{width:120px;background:var(--input-bg);border:1px solid var(--b2);border-radius:7px;padding:5px 9px;color:var(--text);font-size:13px;outline:none;transition:border-color .15s}
+.tgt-in-name:focus{border-color:var(--blue)}
+.tgt-save-bar{padding:14px 0 0;display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.btn-save-tgt{padding:9px 22px;background:rgba(34,200,122,.1);border:1px solid rgba(34,200,122,.38);color:var(--green);border-radius:8px;font-weight:600;font-size:14px}
+.btn-save-tgt:hover{background:rgba(34,200,122,.2)}
+
+/* SETTINGS */
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+@media(max-width:600px){.settings-grid{grid-template-columns:1fr}}
+.setting-field label{display:block;font-size:11px;color:var(--hint);margin-bottom:5px;text-transform:uppercase;letter-spacing:.7px}
+.setting-field input,.setting-field select{width:100%;background:var(--input-bg);border:1px solid var(--b2);border-radius:8px;padding:8px 11px;color:var(--text);font-size:13px;outline:none;transition:border-color .15s}
+.setting-field input:focus,.setting-field select:focus{border-color:var(--blue)}
+
+/* EXPORT */
+.export-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:13px;margin-bottom:20px}
+.export-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;transition:all .2s}
+.export-card:hover{border-color:var(--b2);background:var(--s2)}
+.export-icon{font-size:26px;margin-bottom:9px}
+.export-title{font-size:14px;font-weight:600;margin-bottom:4px}
+.export-desc{font-size:12px;color:var(--muted);margin-bottom:13px;line-height:1.5}
+.btn-export{width:100%;padding:8px 0;border-radius:8px;font-size:13px;font-weight:500;border:1px solid var(--b2);background:transparent;color:var(--text);transition:all .15s}
+.btn-export:hover{background:var(--s3);border-color:var(--blue);color:var(--blue)}
+
+/* ALERT CENTER */
+.alert-center{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:14px}
+.ac-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border)}
+.ac-row:last-child{border-bottom:none;padding-bottom:0}
+.ac-icon{font-size:19px;flex-shrink:0}
+.ac-info{flex:1}
+.ac-title{font-size:13px;font-weight:500;margin-bottom:2px}
+.ac-sub{font-size:12px;color:var(--muted)}
+.btn-alert{padding:6px 14px;border-radius:8px;font-size:12px;font-weight:500;border:1px solid;transition:all .15s}
+.btn-alert.red{border-color:rgba(255,77,77,.38);background:rgba(255,77,77,.07);color:#ff8080}
+.btn-alert.red:hover{background:rgba(255,77,77,.16)}
+.btn-alert.amber{border-color:rgba(245,166,35,.38);background:rgba(245,166,35,.07);color:#f5c87a}
+.btn-alert.amber:hover{background:rgba(245,166,35,.16)}
+.btn-alert.blue{border-color:rgba(59,158,255,.38);background:rgba(59,158,255,.07);color:var(--blue)}
+.btn-alert.blue:hover{background:rgba(59,158,255,.16)}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:500;display:none;align-items:center;justify-content:center;padding:18px}
+.overlay.open{display:flex}
+.mbox{background:var(--s2);border:1px solid var(--b2);border-radius:14px;padding:24px 26px;width:100%;max-width:720px;max-height:90vh;overflow-y:auto}
+.mbox-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.mbox-title{font-family:var(--mono);font-weight:700;font-size:14px}
+.mbox-close{background:transparent;border:none;color:var(--muted);font-size:22px;line-height:1;padding:0 4px}
+.mbox-close:hover{color:var(--text)}
+.edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ef label{display:block;font-size:11px;color:var(--hint);margin-bottom:4px;text-transform:uppercase;letter-spacing:.6px}
+.ef input{width:100%;background:var(--input-bg);border:1px solid var(--b2);border-radius:8px;padding:7px 10px;color:var(--text);font-size:13px;outline:none;transition:border-color .15s}
+.ef input:focus{border-color:var(--blue)}
+.mact{display:flex;gap:9px;margin-top:18px}
+.btn-save{flex:1;padding:9px 0;background:rgba(34,200,122,.1);border:1px solid rgba(34,200,122,.38);color:var(--green);border-radius:8px;font-weight:600;font-size:14px}
+.btn-save:hover{background:rgba(34,200,122,.2)}
+.btn-cancel{flex:1;padding:9px 0;background:transparent;border:1px solid var(--b2);color:var(--muted);border-radius:8px;font-size:14px}
+.btn-cancel:hover{background:var(--s3)}
+.cbox{background:var(--s2);border:1px solid var(--b2);border-radius:12px;padding:24px 26px;width:360px;max-width:100%}
+.cbox h3{margin-bottom:7px;font-size:15px}
+.cbox p{color:var(--muted);font-size:13px;margin-bottom:18px;line-height:1.5}
+.cact{display:flex;gap:9px}
+.btn-cd{flex:1;padding:8px 0;background:rgba(255,77,77,.1);border:1px solid rgba(255,77,77,.28);color:var(--red);border-radius:8px;font-weight:500}
+.btn-cd:hover{background:rgba(255,77,77,.2)}
+.btn-cc{flex:1;padding:8px 0;background:transparent;border:1px solid var(--b2);color:var(--muted);border-radius:8px}
+
+/* PRINT */
+.print-preview{background:#fff;color:#111;border-radius:10px;padding:26px;font-family:var(--font)}
+.print-preview h1{font-size:19px;margin-bottom:4px}
+.pr-sub{font-size:12px;color:#666;margin-bottom:18px}
+.pr-section{margin-bottom:16px}
+.pr-sec-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:8px;border-bottom:1px solid #eee;padding-bottom:5px}
+.pr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:12px}
+.pr-item{background:#f9f9f9;border-radius:6px;padding:9px 11px}
+.pr-item-label{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.pr-item-val{font-size:17px;font-weight:700;color:#111;font-family:var(--mono)}
+.pr-item-val.red{color:#cc2222}.pr-item-val.amber{color:#c47a00}.pr-item-val.green{color:#1a7a50}
+.pr-ok{background:#f0fff6;border:1px solid #9ae;border-radius:6px;padding:11px;font-size:13px;color:#1a7a50}
+.pr-warn{background:#fff8f0;border:1px solid #fca;border-radius:6px;padding:11px;margin-bottom:8px}
+.pr-warn p{font-size:12px;color:#994400;margin-bottom:3px}
+.print-btns{display:flex;gap:9px;margin-top:16px}
+.btn-print-go{flex:1;padding:9px 0;background:rgba(34,200,122,.1);border:1px solid rgba(34,200,122,.38);color:var(--green);border-radius:8px;font-weight:600;font-size:14px}
+
+/* IMPORT */
+.import-drop{border:2px dashed var(--b2);border-radius:12px;padding:28px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:14px}
+.import-drop:hover,.import-drop.over{border-color:var(--blue);background:rgba(59,158,255,.04)}
+.import-drop p{color:var(--muted);font-size:13px;margin-bottom:8px}
+.import-drop input[type=file]{display:none}
+
+/* TOAST */
+#toast{position:fixed;top:20px;right:20px;z-index:9999;padding:10px 17px;border-radius:9px;font-size:13px;font-weight:500;pointer-events:none;opacity:0;transition:opacity .25s;max-width:340px}
+#toast.ok{background:rgba(6,26,16,.95);border:1px solid rgba(34,200,122,.5);color:#5ddba0}
+#toast.err{background:rgba(26,6,6,.95);border:1px solid rgba(255,77,77,.5);color:#ff8080}
+#toast.info{background:rgba(6,10,26,.95);border:1px solid rgba(59,158,255,.5);color:var(--blue)}
+#toast.show{opacity:1}
+
+#company-logo-img{height:30px;width:auto;object-fit:contain;display:none}
+@media(max-width:640px){.edit-grid{grid-template-columns:1fr}.cards-grid{grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}.view{padding:14px 15px}.settings-grid{grid-template-columns:1fr}.pr-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<div id="login-overlay" class="overlay open" style="z-index:9999; flex-direction:column; background:var(--bg)">
+  <div class="cbox" style="width:380px; text-align:center;">
+    <h3 style="margin-bottom:15px;font-size:18px;">Dashboard Login</h3>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:20px;line-height:1.5;">Enter your email to receive a secure, passwordless magic sign-in link.</p>
+    <input type="email" id="login-email" class="dm-in" style="width:100%;margin-bottom:15px;padding:10px;font-size:14px" placeholder="Your email address">
+    <button class="btn-save" id="btn-send-link" style="width:100%;padding:10px;font-size:14px">Send Magic Link</button>
+    <p id="login-msg" style="font-size:12px;color:var(--muted);margin-top:15px;min-height:15px"></p>
+  </div>
+</div>
+
+<div id="hdr">
+  <div id="hdr-inner">
+    <div class="hdr-left">
+      <svg width="30" height="30" viewBox="0 0 30 30" fill="none"><path d="M15 2L4 6.5v8.5c0 6.5 4.6 12.4 11 14 6.4-1.6 11-7.5 11-14V6.5L15 2z" fill="rgba(59,158,255,.1)" stroke="#3b9eff" stroke-width="1.3"/><path d="M10 15l3.5 3.5 6-6.5" stroke="#22c87a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <img id="company-logo-img" src="" alt="logo">
+      <div><div class="site-title" id="site-title-text">HSE KPI DASHBOARD</div><div class="site-sub" id="site-sub-text">Health · Safety · Environment</div></div>
+    </div>
+    <div class="hdr-right">
+      <div class="rep-badge">Reporting: <strong id="rep-badge-text">Full Year</strong></div>
+      <button class="icon-btn" onclick="toggleTheme()" id="theme-btn" title="Toggle theme">🌙</button>
+      <button class="icon-btn" onclick="window.logoutUser()" id="logout-btn" title="Sign out" style="display:none">🚪</button>
+      <button class="icon-btn" onclick="saveToStorage()" title="Save data to Cloud">💾</button>
+      <div class="nav">
+        <button class="nb on" onclick="switchView('dashboard')">📊 Dashboard</button>
+        <button class="nb"    onclick="switchView('analysis')">📈 Analysis</button>
+        <button class="nb"    onclick="switchView('alerts')">🔔 Alerts</button>
+        <button class="nb"    onclick="switchView('export')">📤 Export</button>
+        <button class="nb"    onclick="switchView('data')">🗂 Manager</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div class="overlay" id="edit-overlay">
+  <div class="mbox">
+    <div class="mbox-hdr"><span class="mbox-title" id="edit-title">EDIT</span><button class="mbox-close" onclick="closeModal()">×</button></div>
+    <div class="edit-grid" id="edit-fields"></div>
+    <div class="mact"><button class="btn-save" onclick="saveEdit()">✓ Save Changes</button><button class="btn-cancel" onclick="closeModal()">Cancel</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="confirm-overlay">
+  <div class="cbox">
+    <h3>⚠ Clear this row?</h3><p id="confirm-text">All values will be reset to zero.</p>
+    <div class="cact"><button class="btn-cd" onclick="doClear()">Clear Row</button><button class="btn-cc" onclick="closeConfirm()">Cancel</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="print-overlay">
+  <div style="max-width:720px;width:100%;max-height:90vh;overflow-y:auto">
+    <div id="print-content"></div>
+    <div class="print-btns">
+      <button class="btn-print-go" onclick="window.print()">🖨 Print / Save PDF</button>
+      <button class="btn-cancel" onclick="document.getElementById('print-overlay').classList.remove('open')">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="share-overlay">
+  <div class="cbox" style="width:440px">
+    <h3>🔗 Share Dashboard</h3><p>Copy this link to share your current data:</p>
+    <textarea id="share-url" style="width:100%;background:var(--input-bg);border:1px solid var(--b2);border-radius:8px;padding:10px;color:var(--text);font-size:11px;resize:none;height:70px;outline:none;font-family:var(--mono);margin-bottom:11px" readonly></textarea>
+    <div class="cact"><button class="btn-save" onclick="copyShareUrl()">📋 Copy Link</button><button class="btn-cc" onclick="document.getElementById('share-overlay').classList.remove('open')">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="wa-overlay">
+  <div class="cbox" style="width:460px">
+    <h3>📱 Alert Message</h3>
+    <pre id="wa-preview" style="background:var(--input-bg);border:1px solid var(--b2);border-radius:8px;padding:12px;font-size:12px;line-height:1.7;color:var(--text);margin-bottom:13px;white-space:pre-wrap;font-family:var(--mono);max-height:250px;overflow-y:auto"></pre>
+    <div class="cact">
+      <button class="btn-save" onclick="openWhatsApp()">WhatsApp</button>
+      <button class="btn-alert blue" style="flex:1;padding:9px 0;border-radius:8px;font-size:14px" onclick="copyAlertText()">📋 Copy</button>
+      <button class="btn-cc" onclick="document.getElementById('wa-overlay').classList.remove('open')">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="backup-overlay">
+  <div class="cbox" style="width:420px">
+    <h3>💾 Backup & Restore</h3>
+    <p>Download a full backup or restore from a previous backup file.</p>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <button class="btn-save" style="padding:10px" onclick="downloadBackup()">⬇ Download Full Backup (.json)</button>
+      <button class="btn-alert blue" style="padding:10px;border-radius:8px;font-size:14px;font-weight:500" onclick="document.getElementById('backup-overlay').classList.remove('open');document.getElementById('import-overlay').classList.add('open')">⬆ Restore from Backup</button>
+      <button class="btn-cd" style="padding:10px;border-radius:8px;font-size:14px" onclick="clearStorage()">🗑 Clear Cloud Data</button>
+      <button class="btn-cc" style="padding:10px;border-radius:8px" onclick="document.getElementById('backup-overlay').classList.remove('open')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="import-overlay">
+  <div class="mbox" style="max-width:560px">
+    <div class="mbox-hdr"><span class="mbox-title">IMPORT DATA</span><button class="mbox-close" onclick="document.getElementById('import-overlay').classList.remove('open')">×</button></div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.6">Upload a CSV or JSON backup file.</p>
+    <div class="import-drop" onclick="document.getElementById('import-file').click()" id="import-drop">
+      <p>📂 Click to choose a file or drag & drop here</p>
+      <p style="font-size:12px;color:var(--hint)">Supported: .csv (HSE export), .json (backup)</p>
+      <input type="file" id="import-file" accept=".csv,.json" onchange="handleImportFile(event)">
+    </div>
+    <div id="import-status" style="font-size:13px;color:var(--muted);min-height:20px"></div>
+  </div>
+</div>
+
+<div class="view on" id="view-dashboard">
+  <div id="alert-banner"></div>
+
+  <div class="status-legend">
+    <div class="sl"><div class="sl-dot" style="background:var(--red)"></div><strong style="color:#ff8080">CRITICAL</strong></div>
+    <div class="sl"><div class="sl-dot" style="background:var(--amber)"></div><strong style="color:#f5c87a">CAUTION</strong></div>
+    <div class="sl"><div class="sl-dot" style="background:var(--green)"></div><strong style="color:#5ddba0">GOOD</strong></div>
+    <div class="sl"><div class="sl-dot" style="background:var(--blue)"></div><strong style="color:var(--blue)">TRACKING</strong></div>
+    <div class="sl"><div class="sl-dot" style="background:var(--purple)"></div><strong style="color:#b8b0f8">ANOMALY</strong></div>
+    <span style="margin-left:auto;font-size:11px;color:var(--hint)">Set thresholds → <a onclick="switchView('data');setTimeout(()=>document.querySelectorAll('.stab')[1].click(),50)" style="cursor:pointer;color:var(--blue)">KPI Targets</a></span>
+  </div>
+
+  <div class="sec">Live Safety Score</div>
+  <div class="gauge-panel" id="gauge-panel">
+    <div class="gauge-svg-wrap">
+      <svg id="gauge-svg" viewBox="0 0 200 118" width="200" height="118" style="overflow:visible">
+        <defs>
+          <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#ff4d4d"/>
+            <stop offset="50%" stop-color="#f5a623"/>
+            <stop offset="100%" stop-color="#22c87a"/>
+          </linearGradient>
+        </defs>
+        <path d="M20,108 A80,80 0 0,1 180,108" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="14" stroke-linecap="round"/>
+        <path id="gauge-arc" d="M20,108 A80,80 0 0,1 180,108" fill="none" stroke="url(#gaugeGrad)" stroke-width="14" stroke-linecap="round" stroke-dasharray="252" stroke-dashoffset="252"/>
+        <line id="gauge-needle" x1="100" y1="108" x2="100" y2="38" stroke="var(--text)" stroke-width="2.5" stroke-linecap="round" transform="rotate(-90,100,108)" opacity=".8"/>
+        <circle cx="100" cy="108" r="5" fill="var(--text)" opacity=".8"/>
+        <text x="13" y="122" fill="#ff4d4d" font-size="9" font-family="Space Mono,monospace" text-anchor="middle">0</text>
+        <text x="100" y="24" fill="#7a8ba8" font-size="9" font-family="Space Mono,monospace" text-anchor="middle">50</text>
+        <text x="187" y="122" fill="#22c87a" font-size="9" font-family="Space Mono,monospace" text-anchor="middle">100</text>
+      </svg>
+      <div class="gauge-score-overlay">
+        <div class="gauge-big-num" id="gauge-num">0</div>
+        <div class="gauge-big-label" id="gauge-status-lbl">Loading…</div>
+      </div>
+    </div>
+    <div class="gauge-info">
+      <div class="gauge-verdict" id="gauge-verdict">Safety Score</div>
+      <div class="gauge-sub-text" id="gauge-sub">Composite score from all KPI thresholds, anomalies, and incident metrics. 100 = perfect safety performance.</div>
+      <div class="gauge-breakdown" id="gauge-breakdown"></div>
+    </div>
+  </div>
+
+  <div class="sec">Zero Harm Counters</div>
+  <div class="zero-harm" id="zero-harm"></div>
+
+  <div class="sec">Year-to-Date Summary <span style="font-family:var(--font);font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted);margin-left:6px">Viewing:</span> <select id="view-year-sel" onchange="setViewYear()" style="font-family:var(--font);font-size:12px;background:var(--s2);border:1px solid var(--b2);border-radius:6px;padding:3px 8px;color:var(--text);outline:none;cursor:pointer;margin-left:4px"></select></div>
+  <div class="summary-row" id="summary-row"></div>
+
+  <div class="sec">KPI Cards — click to view trend · click again to see monthly chart</div>
+  <div class="gtabs" id="group-tabs"></div>
+  <div class="cards-grid" id="kpi-cards"></div>
+
+  <div class="chart-panel">
+    <div class="chart-hdr">
+      <div><div class="chart-title" id="chart-title">Monthly Trend</div><div class="chart-desc" id="chart-desc"></div></div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:7px">
+        <div class="s-pill green" id="chart-pill">● GOOD</div>
+        <div class="year-btns" id="year-btns"></div>
+      </div>
+    </div>
+    <div class="chart-wrap" style="height:255px"><canvas id="trend-chart"></canvas></div>
+    <div class="chart-legend" id="chart-legend"></div>
+  </div>
+  <div class="chart-2col">
+    <div class="chart-panel" style="margin-bottom:0">
+      <div class="chart-hdr"><div><div class="chart-title" id="bar-title">Annual Total</div><div class="chart-desc">Year-over-year</div></div></div>
+      <div class="chart-wrap" style="height:145px"><canvas id="bar-chart"></canvas></div>
+    </div>
+    <div class="chart-panel" style="margin-bottom:0">
+      <div class="chart-hdr"><div><div class="chart-title">Month-on-Month Change</div><div class="chart-desc">Latest vs previous month</div></div></div>
+      <div class="chart-wrap" style="height:145px"><canvas id="mom-chart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="view" id="view-analysis">
+  <div class="sec">Period View</div>
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">
+    <div class="period-tabs" id="period-tabs">
+      <button class="ptab on" onclick="setPeriod('full',this)">Full Year</button>
+      <button class="ptab" onclick="setPeriod('q1',this)">Q1</button>
+      <button class="ptab" onclick="setPeriod('q2',this)">Q2</button>
+      <button class="ptab" onclick="setPeriod('q3',this)">Q3</button>
+      <button class="ptab" onclick="setPeriod('q4',this)">Q4</button>
+      <button class="ptab" onclick="setPeriod('rolling12',this)">Rolling 12</button>
+    </div>
+    <span style="font-size:12px;color:var(--muted)" id="period-label">Showing: Jan – Dec</span>
+  </div>
+  <div class="sec">Lagging vs Leading Indicators</div>
+  <div class="ll-grid" id="ll-grid"></div>
+  <div class="sec">Anomaly Detection</div>
+  <div class="anomaly-panel" id="anomaly-panel"></div>
+  <div class="sec">Incident Heatmap</div>
+  <div class="chart-panel">
+    <div class="chart-hdr"><div><div class="chart-title">Heatmap — Incidents by Month</div><div class="chart-desc">Purple = anomaly · Red = above red threshold · Amber = above amber</div></div></div>
+    <div style="overflow-x:auto"><div class="heatmap-grid" id="heatmap"></div></div>
+  </div>
+  <div class="chart-2col">
+    <div class="chart-panel" style="margin-bottom:0">
+      <div class="chart-hdr"><div><div class="chart-title">Safety Radar</div><div class="chart-desc">Category scores (100 = perfect)</div></div></div>
+      <div class="chart-wrap" style="height:270px"><canvas id="radar-chart"></canvas></div>
+    </div>
+    <div class="chart-panel" style="margin-bottom:0">
+      <div class="chart-hdr"><div><div class="chart-title">Worst Month Analysis</div><div class="chart-desc">Total incident score per month</div></div></div>
+      <div class="chart-wrap" style="height:270px"><canvas id="worst-chart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="view" id="view-alerts">
+  <div class="sec">Live Threshold Status</div>
+  <div id="breach-log-container"></div>
+  <div class="sec">Target Achievement Progress</div>
+  <div class="target-progress" id="target-progress"></div>
+  <div class="sec">Send Alert</div>
+  <div class="alert-center">
+    <div class="ac-row"><div class="ac-icon">📱</div><div class="ac-info"><div class="ac-title">WhatsApp / SMS</div><div class="ac-sub">Pre-filled message with current critical KPIs</div></div><div><button class="btn-alert red" onclick="openWaModal()">Generate</button></div></div>
+    <div class="ac-row"><div class="ac-icon">📧</div><div class="ac-info"><div class="ac-title">Email Summary</div><div class="ac-sub">Open pre-filled email with monthly HSE summary</div></div><div><button class="btn-alert blue" onclick="openEmailAlert()">Open Email</button></div></div>
+    <div class="ac-row"><div class="ac-icon">📋</div><div class="ac-info"><div class="ac-title">Copy Alert Text</div><div class="ac-sub">Copy plain-text summary to clipboard</div></div><div><button class="btn-alert amber" onclick="copyAlertDirect()">Copy</button></div></div>
+  </div>
+</div>
+
+<div class="view" id="view-export">
+  <div class="sec">Export & Reports</div>
+  <div class="export-grid">
+    <div class="export-card"><div class="export-icon">🖨</div><div class="export-title">Monthly Report (PDF)</div><div class="export-desc">Print-ready HSE report with all KPIs and breach highlights</div><button class="btn-export" onclick="openPrintModal()">Generate Report</button></div>
+    <div class="export-card"><div class="export-icon">📊</div><div class="export-title">Export to CSV</div><div class="export-desc">Download all monthly data as CSV — opens in Excel</div><button class="btn-export" onclick="exportCSV()">Download CSV</button></div>
+    <div class="export-card"><div class="export-icon">📋</div><div class="export-title">Export Targets CSV</div><div class="export-desc">Download your KPI target settings</div><button class="btn-export" onclick="exportTargetsCSV()">Download Targets</button></div>
+    <div class="export-card"><div class="export-icon">🔗</div><div class="export-title">Share Link</div><div class="export-desc">Generate a URL that encodes your full dataset</div><button class="btn-export" onclick="openShareModal()">Generate Link</button></div>
+    <div class="export-card"><div class="export-icon">💾</div><div class="export-title">Backup & Restore</div><div class="export-desc">Download full JSON backup or restore from file</div><button class="btn-export" onclick="document.getElementById('backup-overlay').classList.add('open')">Backup / Restore</button></div>
+  </div>
+  <div class="sec">Preview — Current Year Data</div>
+  <div id="export-preview-table"></div>
+</div>
+
+<div class="view" id="view-data">
+  <div class="sub-tabs">
+    <button class="stab on"  onclick="switchSubTab('records',this)">📅 Monthly Records</button>
+    <button class="stab"     onclick="switchSubTab('targets',this)">🎯 KPI Targets</button>
+    <button class="stab"     onclick="switchSubTab('settings',this)">⚙ Settings</button>
+    <button class="stab"     onclick="switchSubTab('import',this)">⬆ Import</button>
+  </div>
+
+  <div id="subtab-records">
+    <div class="sec">Monthly Data</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+      <span style="font-size:12px;color:var(--muted)">Reporting month:</span>
+      <select id="rep-month-sel" onchange="setReportingMonth()" style="background:var(--input-bg);border:1px solid var(--b2);border-radius:7px;padding:5px 9px;color:var(--text);font-size:12px;outline:none">
+        <option value="-1">Full year</option>
+        <option value="0">Jan</option><option value="1">Feb</option><option value="2">Mar</option>
+        <option value="3">Apr</option><option value="4">May</option><option value="5">Jun</option>
+        <option value="6">Jul</option><option value="7">Aug</option><option value="8">Sep</option>
+        <option value="9">Oct</option><option value="10">Nov</option><option value="11">Dec</option>
+      </select>
+    </div>
+    <div class="dm-ctrl">
+      <input class="dm-in" type="number" id="new-year-input" placeholder="Year…" min="2000" max="2100">
+      <button class="btn-add" onclick="addYear()">+ Add Year</button>
+      <div class="ytabs" id="year-tab-group"></div>
+    </div>
+    <div class="table-wrap"><div class="table-scroll"><table><thead id="table-head"></thead><tbody id="table-body"></tbody></table></div></div>
+  </div>
+
+  <div id="subtab-targets" style="display:none">
+    <div class="sec">KPI Target Thresholds & Responsible Persons</div>
+    <div class="tgt-info">Set <strong style="color:var(--amber)">Amber</strong> and <strong style="color:var(--red)">Red</strong> thresholds. Assign a <strong>Responsible Person</strong> per metric. Leave blank to disable thresholding.</div>
+    <div class="tgt-wrap"><table class="tgt-tbl"><thead><tr>
+      <th style="width:28%">Metric</th><th>Direction</th>
+      <th style="color:#f5c87a">⚠ Amber</th><th style="color:#ff8080">🔴 Red</th>
+      <th>Responsible</th><th>YTD</th><th>Status</th>
+    </tr></thead><tbody id="tgt-body"></tbody></table></div>
+    <div class="tgt-save-bar">
+      <button class="btn-save-tgt" onclick="saveTargets()">✓ Save All Targets</button>
+      <span style="font-size:12px;color:var(--hint)">Applies immediately to all cards and alerts</span>
+    </div>
+  </div>
+
+  <div id="subtab-settings" style="display:none">
+    <div class="sec">Company Settings</div>
+    <div class="settings-grid">
+      <div class="setting-field"><label>Company Name</label><input type="text" id="setting-company" placeholder="e.g. ACME Corp" oninput="applySettings()"></div>
+      <div class="setting-field"><label>Department / Site</label><input type="text" id="setting-dept" placeholder="e.g. Eastern Operations" oninput="applySettings()"></div>
+      <div class="setting-field"><label>Company Logo URL</label><input type="text" id="setting-logo" placeholder="https://..." oninput="applySettings()"></div>
+      <div class="setting-field"><label>Colour-Blind Mode</label>
+        <select id="setting-cbmode" onchange="applySettings()">
+          <option value="off">Off — standard colours</option>
+          <option value="on">On — add shape patterns</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-save-tgt" onclick="saveSettings()">✓ Save Settings</button>
+  </div>
+
+  <div id="subtab-import" style="display:none">
+    <div class="sec">Import Data</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.6">Upload a CSV previously exported from this dashboard, or a JSON backup to restore all data.</p>
+    <div class="import-drop" onclick="document.getElementById('import-file2').click()">
+      <p>📂 Click to choose or drag & drop</p>
+      <p style="font-size:12px;color:var(--hint)">Supported: .csv, .json</p>
+      <input type="file" id="import-file2" accept=".csv,.json" onchange="handleImportFile2(event)">
+    </div>
+    <div id="import-status2" style="font-size:13px;color:var(--muted);min-height:20px"></div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
+  import { getAuth, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
+  import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBOhxT6R98pIaL0S4frUVJ0Y4HU0hWvCYo",
+    authDomain: "hse-dashboard-b704e.firebaseapp.com",
+    projectId: "hse-dashboard-b704e",
+    storageBucket: "hse-dashboard-b704e.firebasestorage.app",
+    messagingSenderId: "390555787285",
+    appId: "1:390555787285:web:d7477c386d15a711b72e1c"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  let currentUser = null;
+
+  // Global expose for existing HTML click handlers
+  window.saveToCloud = async function(payload) {
+    if(!currentUser) {
+      window.toast && window.toast('Login required to save to cloud', 'err');
+      return;
+    }
+    try {
+      await setDoc(doc(db, "users", currentUser.uid, "dashboard", "main"), payload);
+      window.toast && window.toast('Saved to cloud', 'ok');
+    } catch(e) {
+      window.toast && window.toast('Cloud save failed: ' + e.message, 'err');
+    }
+  };
+
+  window.logoutUser = async function() {
+    await signOut(auth);
+    window.toast && window.toast('Logged out successfully', 'ok');
+  };
+
+  // Login Form Handler
+  document.getElementById('btn-send-link').addEventListener('click', async () => {
+    const email = document.getElementById('login-email').value;
+    const msgEl = document.getElementById('login-msg');
+    if(!email) { msgEl.textContent = 'Please enter an email address.'; return; }
+
+    msgEl.textContent = 'Sending link...';
+    msgEl.style.color = 'var(--muted)';
+
+    const actionCodeSettings = {
+      url: window.location.href.split('?')[0], // Ensure clean URL without old params
+      handleCodeInApp: true,
+    };
+
+    try {
+      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+      window.localStorage.setItem('emailForSignIn', email);
+      msgEl.textContent = 'Magic link sent! Please check your inbox.';
+      msgEl.style.color = 'var(--green)';
+    } catch (error) {
+      msgEl.textContent = 'Error: ' + error.message;
+      msgEl.style.color = 'var(--red)';
+    }
+  });
+
+  // Handle returning from Magic Link (With Added Completion Logic)
+  if (isSignInWithEmailLink(auth, window.location.href)) {
+    let email = window.localStorage.getItem('emailForSignIn');
+    
+    // If the user opened the link on a different device, ask for email again
+    if (!email) {
+      email = window.prompt('Please provide your email for confirmation to complete sign in.');
+    }
+
+    if (email) {
+      signInWithEmailLink(auth, email, window.location.href)
+        .then((result) => {
+          // Clear email from storage
+          window.localStorage.removeItem('emailForSignIn');
+          
+          // Clean URL to prevent link reuse issues visually
+          window.history.replaceState(null, '', window.location.pathname);
+          
+          if (window.toast) window.toast('Successfully signed in!', 'ok');
+        })
+        .catch((error) => {
+          console.error('Error signing in:', error);
+          if (window.toast) window.toast('Link expired or invalid. Please request a new one.', 'err');
+          
+          // Clean URL even on error so they aren't stuck with a bad code in address bar
+          window.history.replaceState(null, '', window.location.pathname);
+        });
+    }
+  }
+
+  // Auth State Observer
+  onAuthStateChanged(auth, async (user) => {
+    const overlay = document.getElementById('login-overlay');
+    const logoutBtn = document.getElementById('logout-btn');
+
+    if (user) {
+      currentUser = user;
+      overlay.classList.remove('open');
+      logoutBtn.style.display = 'flex';
+
+      // Load User Data from Firestore
+      try {
+        const docSnap = await getDoc(doc(db, "users", user.uid, "dashboard", "main"));
+        if(docSnap.exists()) {
+          if(window.initializeAppUI) window.initializeAppUI(docSnap.data());
+        } else {
+          // New user, init with default data
+          if(window.initializeAppUI) window.initializeAppUI(null);
+        }
+      } catch(e) {
+        console.error("Error fetching dashboard data:", e);
+        if(window.initializeAppUI) window.initializeAppUI(null);
+      }
+
+    } else {
+      currentUser = null;
+      overlay.classList.add('open');
+      logoutBtn.style.display = 'none';
+    }
+  });
+</script>
+
+<script>
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const YCOLS=['#3b9eff','#22c87a','#f5a623','#ff4d4d','#8b7ff5','#1dd6c8'];
+
+const METRICS=[
+  {key:'avgEmployees',           label:'Avg Employees',           icon:'👥',group:'workforce',higherIsBad:false,leading:true, desc:'Average headcount per month'},
+  {key:'totalHours',             label:'Total Hours Worked',      icon:'⏱',group:'workforce',higherIsBad:false,leading:false,desc:'Total man-hours worked'},
+  {key:'safeHoursWorked',        label:'Safe Man-Hours',          icon:'🛡',group:'workforce',higherIsBad:false,leading:false,desc:'Hours worked without incident'},
+  {key:'safeKmDriven',           label:'Safe KM Driven',          icon:'🚗',group:'workforce',higherIsBad:false,leading:false,desc:'Distance driven without road incident'},
+  {key:'fatalities',             label:'Fatalities',              icon:'💀',group:'incidents',higherIsBad:true, leading:false,desc:'Work-related fatalities'},
+  {key:'lwc',                    label:'Lost Work Day Cases',     icon:'🏥',group:'incidents',higherIsBad:true, leading:false,desc:'Cases requiring time off work'},
+  {key:'rwc',                    label:'Restricted Work Cases',   icon:'⛔',group:'incidents',higherIsBad:true, leading:false,desc:'Cases with restricted duties'},
+  {key:'mtc',                    label:'Medical Treatment Cases', icon:'💊',group:'incidents',higherIsBad:true, leading:false,desc:'Cases requiring medical treatment'},
+  {key:'firstAid',               label:'First Aid Cases',         icon:'🩹',group:'incidents',higherIsBad:true, leading:false,desc:'Minor injuries treated on-site'},
+  {key:'nearMiss',               label:'Near Miss Incidents',     icon:'⚠️',group:'incidents',higherIsBad:true, leading:true, desc:'Incidents that could have caused harm'},
+  {key:'workDaysLost',           label:'Work Days Lost',          icon:'📅',group:'incidents',higherIsBad:true, leading:false,desc:'Total days lost to injury'},
+  {key:'restrictedDays',         label:'Restricted Days',         icon:'🔒',group:'incidents',higherIsBad:true, leading:false,desc:'Days on restricted duties'},
+  {key:'fireIncidents',          label:'Fire Incidents',          icon:'🔥',group:'incidents',higherIsBad:true, leading:false,desc:'Fire-related incidents'},
+  {key:'equipmentIncidents',     label:'Equipment Incidents',     icon:'⚙️',group:'incidents',higherIsBad:true, leading:false,desc:'Incidents involving plant/equipment'},
+  {key:'vehicleIncidents',       label:'Vehicle Incidents',       icon:'🚙',group:'incidents',higherIsBad:true, leading:false,desc:'Road or vehicle-related incidents'},
+  {key:'environmentalIncidents', label:'Environmental Incidents', icon:'🌿',group:'incidents',higherIsBad:true, leading:false,desc:'Environmental impact incidents'},
+  {key:'ltir',                   label:'LTI Rate (LTIR)',         icon:'📉',group:'rates',    higherIsBad:true, leading:false,desc:'Auto-calculated: (LWC×1,000,000)÷Hours'},
+  {key:'ltifr',                  label:'LTI Frequency Rate',      icon:'📈',group:'rates',    higherIsBad:true, leading:false,desc:'LTI Frequency Rate'},
+  {key:'accidentsLostTime',      label:'Accidents w/ Lost Time',  icon:'🚨',group:'rates',    higherIsBad:true, leading:false,desc:'Accidents resulting in lost time'},
+  {key:'daysWithoutAccident',    label:'Days Without Accident',   icon:'✅',group:'rates',    higherIsBad:false,leading:false,desc:'Consecutive safe days — higher is better'},
+  {key:'hseTraining',            label:'HSE Trainings',           icon:'📚',group:'training', higherIsBad:false,leading:true, desc:'Training sessions conducted'},
+  {key:'toolboxTalks',           label:'Toolbox Talks',           icon:'🗣',group:'training', higherIsBad:false,leading:true, desc:'Safety briefings delivered'},
+  {key:'hseMeetings',            label:'HSE Meetings',            icon:'🤝',group:'training', higherIsBad:false,leading:true, desc:'Formal HSE committee meetings'},
+  {key:'improvementNotices',     label:'Improvement Notices',     icon:'📋',group:'compliance',higherIsBad:true,leading:false,desc:'Notices from regulators'},
+  {key:'prohibitionNotices',     label:'Prohibition Notices',     icon:'🚫',group:'compliance',higherIsBad:true,leading:false,desc:'Stop-work notices — critical'},
+  {key:'disciplinaryAction',     label:'Disciplinary Actions',    icon:'⚖️',group:'compliance',higherIsBad:true,leading:false,desc:'Disciplinary actions taken'},
+];
+
+const GROUPS=[
+  {key:'all',label:'All'},{key:'workforce',label:'👥 Workforce'},
+  {key:'incidents',label:'🏥 Incidents'},{key:'rates',label:'📉 Rates'},
+  {key:'training',label:'📚 Training'},{key:'compliance',label:'📋 Compliance'},
+];
+
+let TARGETS={};
+METRICS.filter(m=>m.higherIsBad).forEach(m=>{TARGETS[m.key]={amber:null,red:null,responsible:''};});
+
+let data={
+  2026:[
+    {avgEmployees:68,totalHours:11968,safeHoursWorked:11968,safeKmDriven:89465,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:0,nearMiss:1,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:0,vehicleIncidents:0,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:31,hseTraining:10,toolboxTalks:52,hseMeetings:4,improvementNotices:1,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:68,totalHours:11968,safeHoursWorked:11968,safeKmDriven:90456,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:0,nearMiss:0,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:0,vehicleIncidents:0,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:28,hseTraining:12,toolboxTalks:48,hseMeetings:4,improvementNotices:0,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:70,totalHours:12320,safeHoursWorked:12320,safeKmDriven:91562,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:1,nearMiss:2,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:0,vehicleIncidents:1,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:31,hseTraining:8,toolboxTalks:44,hseMeetings:5,improvementNotices:2,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:70,totalHours:12320,safeHoursWorked:12320,safeKmDriven:94810,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:0,nearMiss:1,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:0,vehicleIncidents:0,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:30,hseTraining:12,toolboxTalks:54,hseMeetings:4,improvementNotices:1,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:65,totalHours:12320,safeHoursWorked:12320,safeKmDriven:87546,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:0,nearMiss:0,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:1,vehicleIncidents:0,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:31,hseTraining:10,toolboxTalks:54,hseMeetings:4,improvementNotices:0,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:71,totalHours:11740,safeHoursWorked:11740,safeKmDriven:88125,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:2,nearMiss:0,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:0,vehicleIncidents:1,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:30,hseTraining:7,toolboxTalks:47,hseMeetings:5,improvementNotices:1,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:70,totalHours:11740,safeHoursWorked:11740,safeKmDriven:88140,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:0,nearMiss:1,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:0,vehicleIncidents:0,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:31,hseTraining:12,toolboxTalks:47,hseMeetings:4,improvementNotices:1,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:70,totalHours:12350,safeHoursWorked:12350,safeKmDriven:88216,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:0,nearMiss:2,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:0,vehicleIncidents:0,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:31,hseTraining:12,toolboxTalks:45,hseMeetings:5,improvementNotices:2,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:74,totalHours:12350,safeHoursWorked:12342,safeKmDriven:94876,fatalities:0,lwc:1,rwc:0,mtc:1,firstAid:0,nearMiss:0,workDaysLost:1,restrictedDays:0,fireIncidents:1,equipmentIncidents:0,vehicleIncidents:0,environmentalIncidents:0,ltir:16,ltifr:0,accidentsLostTime:0,daysWithoutAccident:30,hseTraining:12,toolboxTalks:51,hseMeetings:4,improvementNotices:0,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:68,totalHours:12320,safeHoursWorked:12320,safeKmDriven:89764,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:0,nearMiss:0,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:1,vehicleIncidents:0,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:31,hseTraining:10,toolboxTalks:50,hseMeetings:4,improvementNotices:0,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:71,totalHours:11968,safeHoursWorked:11968,safeKmDriven:90467,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:1,nearMiss:2,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:0,vehicleIncidents:1,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:30,hseTraining:8,toolboxTalks:41,hseMeetings:4,improvementNotices:3,prohibitionNotices:0,disciplinaryAction:0},
+    {avgEmployees:65,totalHours:11740,safeHoursWorked:11740,safeKmDriven:86980,fatalities:0,lwc:0,rwc:0,mtc:0,firstAid:0,nearMiss:1,workDaysLost:0,restrictedDays:0,fireIncidents:0,equipmentIncidents:0,vehicleIncidents:0,environmentalIncidents:0,ltir:0,ltifr:0,accidentsLostTime:0,daysWithoutAccident:31,hseTraining:12,toolboxTalks:53,hseMeetings:4,improvementNotices:0,prohibitionNotices:0,disciplinaryAction:0},
+  ]
+};
+
+let settings={company:'',dept:'',logo:'',cbmode:'off'};
+let activeMetric='nearMiss',selectedYears=[2026],filterGroup='all';
+let editYear=2026,editMonthIdx=null,confirmPending=null;
+let reportingMonth=-1,activePeriod='full';
+let viewYear=2026;
+let trendChart=null,barChart=null,momChart=null,radarChart=null,worstChart=null;
+let backCharts={};
+let gaugeAnimId=null,gaugeCurrentScore=0;
+
+// ── UTILS ──────────────────────────────────────────────────────
+const years=()=>Object.keys(data).map(Number).sort();
+const latestYear=()=>Math.max(...years());
+function setViewYear(){const sel=document.getElementById('view-year-sel');if(sel)viewYear=parseInt(sel.value)||latestYear();renderAlertBanner();renderZeroHarm();renderSummary();renderKpiCards();renderGauge();if(document.getElementById('view-alerts').classList.contains('on'))renderAlerts();}
+function renderViewYearSelector(){const sel=document.getElementById('view-year-sel');if(!sel)return;const yrs=years();sel.innerHTML=yrs.map(y=>`<option value="${y}"${y===viewYear?' selected':''}>  ${y}</option>`).join('');if(!yrs.includes(viewYear)){viewYear=latestYear();if(sel)sel.value=viewYear;}}
+const fmt=v=>{const n=parseFloat(v);return isNaN(n)?'—':n.toLocaleString()};
+const statusLabel=s=>({red:'CRITICAL',amber:'CAUTION',green:'GOOD',blue:'TRACKING'})[s]||'TRACKING';
+const cbShapes={red:'▲',amber:'◆',green:'●',blue:'○'};
+
+function periodMonths(){
+  const m={full:[0,1,2,3,4,5,6,7,8,9,10,11],q1:[0,1,2],q2:[3,4,5],q3:[6,7,8],q4:[9,10,11],rolling12:[0,1,2,3,4,5,6,7,8,9,10,11]};
+  return m[activePeriod]||m.full;
+}
+function periodSum(key,yr){
+  if(!data[yr]) return 0;
+  return periodMonths().reduce((s,i)=>s+(parseFloat(data[yr][i]?.[key])||0),0);
+}
+function autoCalcLTIR(){
+  years().forEach(yr=>{
+    if(!data[yr]) return;
+    data[yr].forEach(row=>{
+      const lwc=parseFloat(row.lwc)||0;
+      const hrs=parseFloat(row.totalHours)||0;
+      row.ltir=hrs>0?+((lwc*1000000/hrs).toFixed(2)):0;
+    });
+  });
+}
+function getStatus(key,value){
+  const m=METRICS.find(x=>x.key===key);
+  if(!m||!m.higherIsBad) return 'blue';
+  const t=TARGETS[key];
+  if(!t||(!t.amber&&!t.red)) return 'blue';
+  if(t.red&&t.red>0&&value>=t.red) return 'red';
+  if(t.amber&&t.amber>0&&value>=t.amber) return 'amber';
+  return 'green';
+}
+function overallStatus(){
+  const yr=viewYear;let worst='green',hasT=false;
+  for(const m of METRICS){
+    if(!m.higherIsBad) continue;
+    const t=TARGETS[m.key];if(!t||(!t.amber&&!t.red)) continue;
+    hasT=true;
+    const s=getStatus(m.key,periodSum(m.key,yr));
+    if(s==='red') return 'red';
+    if(s==='amber') worst='amber';
+  }
+  return hasT?worst:'green';
+}
+function detectAnomalies(yr){
+  const out=[];
+  if(!data[yr]) return out;
+  METRICS.filter(m=>m.higherIsBad).forEach(m=>{
+    const vals=data[yr].map(r=>parseFloat(r[m.key])||0);
+    const nz=vals.filter(v=>v>0);
+    if(nz.length<2) return;
+    const avg=nz.reduce((s,v)=>s+v,0)/nz.length;
+    vals.forEach((v,i)=>{if(v>0&&v>=avg*2&&avg>0) out.push({metric:m,month:MONTHS[i],monthIdx:i,value:v,avg:+avg.toFixed(2)});});
+  });
+  return out;
+}
+function forecastNextMonth(key,yr){
+  if(!data[yr]) return null;
+  const vals=data[yr].map(r=>parseFloat(r[key])||0);
+  if(vals.length<3) return null;
+  const l3=vals.slice(-3);
+  const slope=(l3[2]-l3[0])/2;
+  return Math.max(0,+(l3[2]+slope).toFixed(2));
+}
+window.toast = function(msg,type='ok'){
+  const t=document.getElementById('toast');
+  t.textContent=({ok:'✓',err:'✗',info:'ℹ'}[type]||'')+'  '+msg;
+  t.className=type+' show';
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+function buildAlertText(){
+  const yr=viewYear;
+  const crit=[],caut=[];
+  METRICS.filter(m=>m.higherIsBad).forEach(m=>{
+    const t=TARGETS[m.key];if(!t||(!t.amber&&!t.red)) return;
+    const s=getStatus(m.key,periodSum(m.key,yr));
+    const resp=t.responsible?` (${t.responsible})`:'';
+    const line=`${m.icon} ${m.label}${resp}: ${periodSum(m.key,yr)}`;
+    if(s==='red') crit.push(line); else if(s==='amber') caut.push(line);
+  });
+  const d=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  const co=settings.company||'HSE';
+  let msg=`*${co} HSE KPI Alert — ${d}*\n\n`;
+  if(crit.length) msg+=`🔴 *CRITICAL*\n${crit.join('\n')}\n\n`;
+  if(caut.length) msg+=`🟡 *CAUTION*\n${caut.join('\n')}\n\n`;
+  if(!crit.length&&!caut.length) msg+=`✅ All KPIs within safe targets.\n\n`;
+  msg+=`Total Hours: ${periodSum('totalHours',yr).toLocaleString()} hrs\nSafe KM: ${periodSum('safeKmDriven',yr).toLocaleString()} km\nSafe Days: ${periodSum('daysWithoutAccident',yr)}\n\nSent from HSE KPI Dashboard`;
+  return msg;
+}
+
+// ── ANIMATED COUNTER ──────────────────────────────────────────
+function animateCounter(el,dur=900){
+  const raw=parseFloat(el.getAttribute('data-count'))||0;
+  const div=parseFloat(el.getAttribute('data-div'))||1;
+  const suf=el.getAttribute('data-suf')||'';
+  const start=performance.now();
+  const ease=t=>1-Math.pow(1-t,3);
+  function step(now){
+    const t=Math.min((now-start)/dur,1);
+    const cur=raw*ease(t)/div;
+    el.textContent=div>1?cur.toFixed(1)+suf:Math.round(cur).toLocaleString();
+    if(t<1){requestAnimationFrame(step);}
+    else{
+      el.textContent=div>1?(raw/div).toFixed(1)+suf:Math.round(raw).toLocaleString();
+      el.classList.add('count-pop');
+      setTimeout(()=>el.classList.remove('count-pop'),200);
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+// ── PARTICLES ─────────────────────────────────────────────────
+function spawnParticles(card){
+  const old=card.querySelector('.particles-canvas');
+  if(old) old.remove();
+  const cv=document.createElement('canvas');
+  cv.className='particles-canvas';
+  cv.width=card.offsetWidth||180;cv.height=card.offsetHeight||120;
+  card.appendChild(cv);
+  const ctx=cv.getContext('2d');
+  const N=30;
+  const pts=Array.from({length:N},()=>({
+    x:Math.random()*cv.width,y:Math.random()*cv.height,
+    r:Math.random()*2.5+1,
+    vx:(Math.random()-.5)*1.5,vy:-Math.random()*2.4-.6,
+    alpha:Math.random()*.7+.3,life:Math.random()*.6+.4,
+    decay:Math.random()*.013+.007,hue:130+Math.random()*35,
+  }));
+  let fr=0;
+  function draw(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    pts.forEach(p=>{
+      p.x+=p.vx;p.y+=p.vy;p.vy+=.04;p.life-=p.decay;
+      if(p.life<=0) return;
+      ctx.save();ctx.globalAlpha=Math.max(0,p.life*p.alpha);
+      ctx.fillStyle=`hsl(${p.hue},85%,62%)`;
+      ctx.shadowColor=`hsl(${p.hue},90%,65%)`;ctx.shadowBlur=4;
+      // 4-point star
+      ctx.beginPath();
+      for(let i=0;i<8;i++){
+        const a=(i*Math.PI/4)-Math.PI/2;
+        const r2=i%2===0?p.r:p.r*.45;
+        i===0?ctx.moveTo(p.x+r2*Math.cos(a),p.y+r2*Math.sin(a)):ctx.lineTo(p.x+r2*Math.cos(a),p.y+r2*Math.sin(a));
+      }
+      ctx.closePath();ctx.fill();ctx.restore();
+    });
+    fr++;
+    if(fr<120&&pts.some(p=>p.life>0)) requestAnimationFrame(draw);
+    else cv.remove();
+  }
+  requestAnimationFrame(draw);
+}
+
+// ── GAUGE ─────────────────────────────────────────────────────
+function calcSafetyScore(){
+  const yr=viewYear;
+  const anomalies=detectAnomalies(yr);
+  let score=100;const penalties=[];
+  METRICS.filter(m=>m.higherIsBad).forEach(m=>{
+    const t=TARGETS[m.key];
+    if(!t||(!t.amber&&!t.red)) return;
+    const s=getStatus(m.key,periodSum(m.key,yr));
+    if(s==='red'){score-=15;penalties.push({label:m.label,icon:m.icon,pts:15,st:'red'});}
+    else if(s==='amber'){score-=7;penalties.push({label:m.label,icon:m.icon,pts:7,st:'amber'});}
+  });
+  anomalies.forEach(a=>{score-=3;penalties.push({label:a.metric.label,icon:a.metric.icon,pts:3,st:'anomaly'});});
+  METRICS.filter(m=>m.leading&&m.group==='training').forEach(m=>{if(periodSum(m.key,yr)>0) score+=1;});
+  return{score:Math.max(0,Math.min(100,Math.round(score))),penalties};
+}
+
+function renderGauge(){
+  const{score,penalties}=calcSafetyScore();
+  const panel=document.getElementById('gauge-panel');
+  const numEl=document.getElementById('gauge-num');
+  const lbl=document.getElementById('gauge-status-lbl');
+  const verdict=document.getElementById('gauge-verdict');
+  const sub=document.getElementById('gauge-sub');
+  const bd=document.getElementById('gauge-breakdown');
+  if(!panel) return;
+  const col=score>=80?'#22c87a':score>=55?'#f5a623':'#ff4d4d';
+  panel.className='gauge-panel'+(score>=80?'':score>=55?' g-amber':' g-red');
+  verdict.textContent=score>=80?'🟢 Excellent Safety Performance':score>=60?'🟡 Good — Some Areas Need Attention':score>=40?'🟠 Caution — Multiple KPIs Off-Target':'🔴 Critical — Immediate Action Required';
+  sub.textContent=penalties.length===0?'All KPIs within safe targets. No anomalies detected. Outstanding performance.':penalties.length+' issue'+(penalties.length>1?'s':'')+' detected. '+penalties.filter(p=>p.st==='red').length+' critical, '+penalties.filter(p=>p.st==='amber').length+' caution, '+penalties.filter(p=>p.st==='anomaly').length+' anomal'+(penalties.filter(p=>p.st==='anomaly').length!==1?'ies':'y')+'.';
+  bd.innerHTML=penalties.slice(0,6).map(p=>`<div class="gbd"><div class="gbd-dot" style="background:${p.st==='red'?'var(--red)':p.st==='amber'?'var(--amber)':'var(--purple)'}"></div><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${p.icon} ${p.label}</span><span class="gbd-val" style="color:${p.st==='red'?'var(--red)':p.st==='amber'?'var(--amber)':'var(--purple)'}">-${p.pts}pts</span></div>`).join('')
+    +(penalties.length===0?`<div class="gbd"><div class="gbd-dot" style="background:var(--green)"></div><span>No penalties</span><span class="gbd-val" style="color:var(--green)">+0</span></div>`:'');
+  // Animate gauge
+  const arcEl=document.getElementById('gauge-arc');
+  const needleEl=document.getElementById('gauge-needle');
+  const arcLen=252;
+  const from=gaugeCurrentScore,to=score;
+  const t0=performance.now();
+  const dur=1200;
+  if(gaugeAnimId) cancelAnimationFrame(gaugeAnimId);
+  const ease=t=>1-Math.pow(1-t,3);
+  function anim(now){
+    const t=Math.min((now-t0)/dur,1);
+    const e=ease(t);
+    const cur=from+(to-from)*e;
+    arcEl.setAttribute('stroke-dashoffset',(arcLen*(1-cur/100)).toFixed(2));
+    // needle: -90deg at 0, +90deg at 100
+    needleEl.setAttribute('transform',`rotate(${((cur/100)*180-90).toFixed(2)},100,108)`);
+    numEl.textContent=Math.round(cur);
+    const c=cur>=80?'#22c87a':cur>=55?'#f5a623':'#ff4d4d';
+    arcEl.setAttribute('stroke',c);
+    numEl.style.color=c;
+    if(t<1){gaugeAnimId=requestAnimationFrame(anim);}
+    else{
+      gaugeCurrentScore=to;
+      lbl.textContent=score>=80?'EXCELLENT':score>=60?'GOOD':score>=40?'CAUTION':'CRITICAL';
+      lbl.style.color=col;
+    }
+  }
+  gaugeAnimId=requestAnimationFrame(anim);
+}
+
+// ── BACK CHART (flip card) ─────────────────────────────────────
+function renderBackChart(key){
+  const m=METRICS.find(x=>x.key===key);if(!m) return;
+  const yr=viewYear;
+  const canvasId='bc-'+key;
+  const cv=document.getElementById(canvasId);if(!cv) return;
+  if(backCharts[key]){backCharts[key].destroy();delete backCharts[key];}
+  const vals=data[yr]?data[yr].map(r=>parseFloat(r[m.key])||0):Array(12).fill(0);
+  const s=getStatus(key,vals.reduce((a,b)=>a+b,0));
+  const col=s==='red'?'rgba(255,77,77,.75)':s==='amber'?'rgba(245,166,35,.75)':s==='green'?'rgba(34,200,122,.75)':'rgba(59,158,255,.75)';
+  const t=TARGETS[key];
+  const ds=[{label:String(yr),data:vals,backgroundColor:col,borderRadius:3,borderSkipped:false}];
+  if(t&&m.higherIsBad&&t.amber&&t.amber>0) ds.push({label:'Amber',data:Array(12).fill(t.amber),type:'line',borderColor:'rgba(245,166,35,.55)',borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false});
+  if(t&&m.higherIsBad&&t.red&&t.red>0)    ds.push({label:'Red',  data:Array(12).fill(t.red),  type:'line',borderColor:'rgba(255,77,77,.55)',  borderWidth:1.5,borderDash:[4,3],pointRadius:0,fill:false});
+  backCharts[key]=new Chart(cv,{
+    type:'bar',data:{labels:MONTHS.map(x=>x[0]),datasets:ds},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:400},
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(26,34,53,.97)',bodyColor:'#e8edf5',titleColor:'#7a8ba8',borderColor:'#2a3d5a',borderWidth:1,padding:7,callbacks:{title:i=>`${MONTHS[i[0].dataIndex]} ${yr}`,label:c=>`${m.label}: ${c.raw}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'rgba(120,140,170,.65)',font:{size:8}},border:{display:false}},y:{grid:{color:'rgba(30,45,69,.3)'},ticks:{color:'rgba(120,140,170,.65)',font:{size:8},maxTicksLimit:4},border:{display:false},beginAtZero:true}}}
+  });
+}
+
+// ── VIEW / SUB-TAB SWITCHING ───────────────────────────────────
+function switchView(v){
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('on'));
+  document.querySelectorAll('.nb').forEach(el=>el.classList.remove('on'));
+  document.getElementById('view-'+v).classList.add('on');
+  const map={dashboard:0,analysis:1,alerts:2,export:3,data:4};
+  document.querySelectorAll('.nb')[map[v]]?.classList.add('on');
+  const r={dashboard:renderDashboard,analysis:renderAnalysis,alerts:renderAlerts,export:renderExport,data:()=>{renderDataManager();renderTargets();loadSettingsUI();}};
+  r[v]?.();
+}
+function switchSubTab(tab,btn){
+  document.querySelectorAll('.stab').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  ['records','targets','settings','import'].forEach(t=>{
+    const el=document.getElementById('subtab-'+t);
+    if(el) el.style.display=t===tab?'block':'none';
+  });
+}
+function setPeriod(p,btn){
+  activePeriod=p;
+  document.querySelectorAll('.ptab').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  const labels={full:'Jan – Dec',q1:'Jan – Mar (Q1)',q2:'Apr – Jun (Q2)',q3:'Jul – Sep (Q3)',q4:'Oct – Dec (Q4)',rolling12:'Rolling 12 months'};
+  document.getElementById('period-label').textContent='Showing: '+labels[p];
+  renderAnalysis();
+}
+
+// ── THEME ──────────────────────────────────────────────────────
+function toggleTheme(){
+  const html=document.documentElement;
+  const dark=html.getAttribute('data-theme')==='dark';
+  html.setAttribute('data-theme',dark?'light':'dark');
+  document.getElementById('theme-btn').textContent=dark?'☀️':'🌙';
+  localStorage.setItem('hse-theme',dark?'light':'dark');
+  setTimeout(()=>{if(document.getElementById('view-dashboard').classList.contains('on'))renderDashboard();if(document.getElementById('view-analysis').classList.contains('on'))renderAnalysis();},80);
+}
+
+// ── STORAGE ────────────────────────────────────────────────────
+function saveToStorage(){
+  // Calls the global Firebase function exposed in the module
+  if(window.saveToCloud) {
+    window.saveToCloud({data, TARGETS, settings});
+  }
+}
+function downloadBackup(){downloadFile('hse_backup_'+new Date().toISOString().slice(0,10)+'.json','application/json',JSON.stringify({data,TARGETS,settings,reportingMonth,v:4},null,2));toast('Backup downloaded','ok');}
+function clearStorage(){if(confirm('Clear all saved data? This cannot be undone.')){data={}; TARGETS={}; METRICS.filter(m=>m.higherIsBad).forEach(m=>{TARGETS[m.key]={amber:null,red:null,responsible:''};}); saveToStorage();document.getElementById('backup-overlay').classList.remove('open');toast('Cleared','info'); renderDashboard();}}
+function downloadFile(name,type,content){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();}
+function handleImportFile(e){handleImport(e,'import-status');}
+function handleImportFile2(e){handleImport(e,'import-status2');}
+function handleImport(e,sid){
+  const file=e.target.files[0];if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      if(file.name.endsWith('.json')){const p=JSON.parse(ev.target.result);if(p.data)data=p.data;if(p.TARGETS)TARGETS=p.TARGETS;if(p.settings)settings=p.settings;selectedYears=years();editYear=latestYear();autoCalcLTIR();saveToStorage();renderDashboard();document.getElementById(sid).innerHTML='<span style="color:#5ddba0">✓ Restored and Saved to Cloud.</span>';toast('Backup restored','ok');}
+      else if(file.name.endsWith('.csv')){const lines=ev.target.result.split('\n').filter(l=>l.trim());const yr=viewYear;const mlabels=METRICS.reduce((o,m)=>{o[m.label]=m.key;return o;},{});lines.slice(1).forEach(line=>{const cols=line.split(',').map(c=>c.replace(/"/g,'').trim());const key=mlabels[cols[0]];if(!key) return;MONTHS.forEach((_,i)=>{if(data[yr]&&data[yr][i])data[yr][i][key]=parseFloat(cols[i+1])||0;});});autoCalcLTIR();saveToStorage();renderDashboard();document.getElementById(sid).innerHTML='<span style="color:#5ddba0">✓ CSV imported and Saved to Cloud.</span>';toast('CSV imported','ok');}
+    }catch(err){document.getElementById(sid).innerHTML='<span style="color:#ff8080">✗ Failed: '+err.message+'</span>';}
+  };
+  reader.readAsText(file);
+}
+
+// ── SETTINGS ───────────────────────────────────────────────────
+function applySettings(){
+  const co=document.getElementById('setting-company')?.value||'HSE KPI DASHBOARD';
+  const dept=document.getElementById('setting-dept')?.value||'Health · Safety · Environment';
+  const logo=document.getElementById('setting-logo')?.value||'';
+  document.getElementById('site-title-text').textContent=co;
+  document.getElementById('site-sub-text').textContent=dept;
+  const li=document.getElementById('company-logo-img');
+  if(logo){li.src=logo;li.style.display='block';}else{li.style.display='none';}
+  settings={company:co,dept,logo,cbmode:document.getElementById('setting-cbmode')?.value||'off'};
+}
+function loadSettingsUI(){
+  if(document.getElementById('setting-company')) document.getElementById('setting-company').value=settings.company||'';
+  if(document.getElementById('setting-dept')) document.getElementById('setting-dept').value=settings.dept||'';
+  if(document.getElementById('setting-logo')) document.getElementById('setting-logo').value=settings.logo||'';
+  if(document.getElementById('setting-cbmode')) document.getElementById('setting-cbmode').value=settings.cbmode||'off';
+}
+function saveSettings(){applySettings();saveToStorage();toast('Settings saved','ok');}
+function setReportingMonth(){
+  reportingMonth=parseInt(document.getElementById('rep-month-sel').value);
+  document.getElementById('rep-badge-text').textContent=reportingMonth===-1?'Full Year':MONTHS[reportingMonth];
+  renderTable();
+  if(document.getElementById('view-dashboard').classList.contains('on'))renderDashboard();
+}
+
+// ── DASHBOARD ──────────────────────────────────────────────────
+function renderDashboard(){
+  autoCalcLTIR();
+  if(!years().includes(viewYear))viewYear=latestYear();
+  renderViewYearSelector();
+  renderGauge();
+  renderAlertBanner();renderZeroHarm();renderSummary();
+  renderGroupTabs();renderKpiCards();renderYearBtns();
+  renderTrendChart();renderBarChart();renderMomChart();
+}
+
+function renderAlertBanner(){
+  const s=overallStatus();
+  const msgs={red:{icon:'🚨',msg:'CRITICAL ALERT — One or more KPIs have exceeded your red threshold.'},amber:{icon:'⚠️',msg:'CAUTION — Some KPIs are approaching unsafe levels.'},green:{icon:'✅',msg:'ALL CLEAR — All monitored KPIs are within your defined safe targets.'}};
+  const x=msgs[s];
+  document.getElementById('alert-banner').innerHTML=`<div class="alert-bar ${s}"><span style="font-size:18px">${x.icon}</span><span>${x.msg}</span></div>`;
+}
+
+function renderZeroHarm(){
+  const yr=viewYear;
+  const fat=periodSum('fatalities',yr),lwcT=periodSum('lwc',yr);
+  const safeHrs=periodSum('safeHoursWorked',yr),safeKm=periodSum('safeKmDriven',yr);
+  let daysSince=0;
+  if(data[yr]){for(let i=data[yr].length-1;i>=0;i--){if(data[yr][i].lwc>0) break;daysSince+=data[yr][i].daysWithoutAccident||0;}}
+  const safe=fat===0&&lwcT===0;
+  document.getElementById('zero-harm').innerHTML=`
+    <div class="zh-card${fat>0?' danger':''}" id="zh-fat"><div class="zh-icon">💀</div><div class="zh-num" data-count="${fat}">0</div><div class="zh-label">Fatalities<br><span style="font-size:10px;color:var(--hint)">YTD ${yr}</span></div></div>
+    <div class="zh-card${lwcT>0?' danger':''}" id="zh-lwc"><div class="zh-icon">🏥</div><div class="zh-num" data-count="${lwcT}">0</div><div class="zh-label">Lost Work Day Cases<br><span style="font-size:10px;color:var(--hint)">YTD ${yr}</span></div></div>
+    <div class="zh-card" id="zh-days"><div class="zh-icon">✅</div><div class="zh-num" style="font-size:26px" data-count="${daysSince}">0</div><div class="zh-label">Days Since Last LWC<br><span style="font-size:10px;color:var(--hint)">Consecutive safe days</span></div></div>
+    <div class="zh-card"><div class="zh-icon">🛡</div><div class="zh-num" style="font-size:22px" data-count="${safeHrs}" data-div="1000" data-suf="k">0k</div><div class="zh-label">Safe Man-Hours<br><span style="font-size:10px;color:var(--hint)">YTD ${yr}</span></div></div>
+    <div class="zh-card"><div class="zh-icon">🚗</div><div class="zh-num" style="font-size:22px" data-count="${safeKm}" data-div="1000" data-suf="k">0k</div><div class="zh-label">Safe KM Driven<br><span style="font-size:10px;color:var(--hint)">YTD ${yr}</span></div></div>`;
+  requestAnimationFrame(()=>{
+    document.querySelectorAll('#zero-harm .zh-num[data-count]').forEach((el,i)=>setTimeout(()=>animateCounter(el),i*80));
+    if(safe) setTimeout(()=>['zh-fat','zh-lwc','zh-days'].forEach(id=>{const c=document.getElementById(id);if(c)spawnParticles(c);}),700);
+  });
+}
+
+function renderSummary(){
+  const yr=viewYear;
+  const items=[
+    {key:'totalHours',label:'Total Hours',col:'var(--blue)'},{key:'nearMiss',label:'Near Misses',col:'var(--amber)'},
+    {key:'firstAid',label:'First Aid',col:'var(--amber)'},{key:'mtc',label:'Med. Treatment',col:'var(--amber)'},
+    {key:'hseTraining',label:'Trainings',col:'var(--blue)'},{key:'toolboxTalks',label:'Toolbox Talks',col:'var(--blue)'},
+    {key:'improvementNotices',label:'Imp. Notices',col:'var(--amber)'},{key:'daysWithoutAccident',label:'Safe Days',col:'var(--green)'},
+  ];
+  document.getElementById('summary-row').innerHTML=items.map(s=>`<div class="sum-card"><div class="sum-label">${s.label}</div><div class="sum-val" style="color:${s.col}" data-count="${periodSum(s.key,yr)}">0</div></div>`).join('');
+  requestAnimationFrame(()=>document.querySelectorAll('#summary-row .sum-val[data-count]').forEach((el,i)=>setTimeout(()=>animateCounter(el),i*50)));
+}
+
+function renderGroupTabs(){
+  document.getElementById('group-tabs').innerHTML=GROUPS.map(g=>`<button class="gtab${filterGroup===g.key?' on':''}" onclick="setGroup('${g.key}')">${g.label}</button>`).join('');
+}
+function setGroup(g){filterGroup=g;renderGroupTabs();renderKpiCards();}
+
+function renderKpiCards(){
+  const yr=viewYear;
+  const anomalies=detectAnomalies(yr);
+  const visible=filterGroup==='all'?METRICS:METRICS.filter(m=>m.group===filterGroup);
+  const cb=settings.cbmode==='on';
+  document.getElementById('kpi-cards').innerHTML=visible.map(m=>{
+    const total=periodSum(m.key,yr);
+    const s=getStatus(m.key,total);
+    const t=TARGETS[m.key];
+    const hasTgt=t&&m.higherIsBad&&((t.amber&&t.amber>0)||(t.red&&t.red>0));
+    const isAnom=anomalies.some(a=>a.metric.key===m.key);
+    const sCls=isAnom&&s==='blue'?'s-anomaly':'s-'+s;
+    // gauge
+    let gPct=0,gCol='var(--green)';
+    if(hasTgt){const lim=t.red&&t.red>0?t.red:t.amber&&t.amber>0?t.amber*1.5:0;if(lim>0)gPct=Math.min(100,(total/lim)*100);gCol=s==='red'?'var(--red)':s==='amber'?'var(--amber)':'var(--green)';}
+    // mom
+    let momHtml='';
+    if(data[yr]&&data[yr].length>=2){
+      const last=parseFloat(data[yr][data[yr].length-1][m.key])||0;
+      const prev=parseFloat(data[yr][data[yr].length-2][m.key])||0;
+      if(prev>0){const pct=((last-prev)/prev*100).toFixed(0);const up=last>prev;const good=m.higherIsBad?!up:up;momHtml=`<div class="c-mom"><span class="${up?(good?'up-good':'up-bad'):(good?'dn-good':'dn-bad')}">${up?'↑':'↓'} ${Math.abs(pct)}% vs last month</span></div>`;}
+      else momHtml='<div class="c-mom"><span class="nc">— no change</span></div>';
+    }
+    const fc=forecastNextMonth(m.key,yr);
+    const fcHtml=fc!==null&&m.higherIsBad?`<div class="c-forecast-tag">📍 Forecast: ${fc} (${statusLabel(getStatus(m.key,fc))})</div>`:'';
+    const anomHtml=isAnom?'<div class="c-anomaly-tag">⚡ Anomaly detected</div>':'';
+    const respHtml=t&&t.responsible?`<div class="c-responsible">👤 ${t.responsible}</div>`:'';
+    const tgtLine=hasTgt?`<div class="c-tgt">${t.amber&&t.amber>0?`<span class="ta">⚠${t.amber}</span>`:''} ${t.red&&t.red>0?`<span class="tr">🔴${t.red}</span>`:''}</div>`:'';
+    const badge=(cb?cbShapes[s]+' ':' ● ')+statusLabel(s);
+    const isActive=activeMetric===m.key;
+    return `<div class="flip-wrap${isActive?' active-card':''}" id="fw-${m.key}">
+      <div class="flip-inner" id="fi-${m.key}">
+        <div class="flip-front ${sCls}" onclick="handleCardClick('${m.key}')">
+          <div class="c-icon">${m.icon}</div>
+          <div class="c-label">${m.label}</div>
+          <div class="c-val ${s}" data-count="${total}">0</div>
+          <div><span class="c-badge ${s}">${badge}</span></div>
+          ${momHtml}${anomHtml}${fcHtml}${respHtml}
+          ${hasTgt?`<div class="c-gauge-bar"><div class="c-gauge-fill" style="width:${gPct}%;background:${gCol}"></div></div>`:''}
+          ${tgtLine}
+        </div>
+        <div class="flip-back ${sCls}">
+          <div class="flip-back-hdr">
+            <span>${m.icon} ${m.label}</span>
+            <span onclick="unflipCard('${m.key}')" style="cursor:pointer;font-size:16px;color:var(--muted)" title="Flip back">↩</span>
+          </div>
+          <div class="flip-back-chart"><canvas id="bc-${m.key}"></canvas></div>
+          <div class="flip-back-foot">Monthly breakdown · ↩ to go back</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  // Animate counters on front faces
+  requestAnimationFrame(()=>{
+    document.querySelectorAll('.flip-front .c-val[data-count]').forEach((el,i)=>setTimeout(()=>animateCounter(el),i*30));
+  });
+  // Re-render open back charts
+  requestAnimationFrame(()=>{
+    document.querySelectorAll('.flip-wrap').forEach(fw=>{
+      if(fw.querySelector('.flip-inner')?.style.transform?.includes('180')) renderBackChart(fw.id.replace('fw-',''));
+    });
+  });
+}
+
+function handleCardClick(key){
+  const fi=document.getElementById('fi-'+key);
+  if(!fi) return;
+  const flipped=fi.style.transform==='rotateY(180deg)';
+  if(flipped){
+    fi.style.transform='';
+  } else {
+    // First click: set active metric
+    if(activeMetric!==key){
+      activeMetric=key;
+      document.querySelectorAll('.flip-wrap').forEach(fw=>fw.classList.toggle('active-card',fw.id==='fw-'+key));
+      renderTrendChart();renderBarChart();renderMomChart();
+    } else {
+      // Second click: flip
+      fi.style.transform='rotateY(180deg)';
+      setTimeout(()=>renderBackChart(key),320);
+    }
+  }
+}
+
+function unflipCard(key){
+  const fi=document.getElementById('fi-'+key);
+  if(fi) fi.style.transform='';
+}
+
+function setMetric(key){activeMetric=key;renderKpiCards();renderTrendChart();renderBarChart();renderMomChart();}
+
+function renderYearBtns(){
+  document.getElementById('year-btns').innerHTML=years().map((y,i)=>{const c=YCOLS[i%YCOLS.length];const on=selectedYears.includes(y);return`<button class="ybtn${on?' on':''}" onclick="toggleYear(${y})" style="${on?'border-color:'+c+';color:'+c+';background:'+c+'22':''}">${y}</button>`;}).join('');
+}
+function toggleYear(y){selectedYears=selectedYears.includes(y)?selectedYears.filter(x=>x!==y):[...selectedYears,y];if(!selectedYears.length)selectedYears=[y];renderYearBtns();renderTrendChart();}
+
+function cOpts(extra){return{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(26,34,53,.97)',borderColor:'#2a3d5a',borderWidth:1,titleColor:'#7a8ba8',bodyColor:'#e8edf5',padding:11}},scales:{x:{grid:{color:'rgba(30,45,69,.28)'},ticks:{color:'#4a5a72',font:{size:11}},border:{display:false}},y:{grid:{color:'rgba(30,45,69,.28)'},ticks:{color:'#4a5a72',font:{size:11}},border:{display:false},beginAtZero:true}},...(extra||{})};}
+
+function renderTrendChart(){
+  const m=METRICS.find(x=>x.key===activeMetric);if(!m) return;
+  const yr=viewYear,s=getStatus(m.key,periodSum(m.key,yr)),t=TARGETS[m.key];
+  document.getElementById('chart-title').textContent=m.icon+' '+m.label+' — Monthly Trend';
+  document.getElementById('chart-desc').textContent=m.desc+(m.key==='ltir'?' (auto-calculated)':'');
+  const pill=document.getElementById('chart-pill');pill.textContent='● '+statusLabel(s);pill.className='s-pill '+s;
+  const ds=selectedYears.map((y,i)=>({label:String(y),data:data[y]?data[y].map(r=>parseFloat(r[m.key])||0):[],borderColor:YCOLS[years().indexOf(y)%YCOLS.length],backgroundColor:YCOLS[years().indexOf(y)%YCOLS.length]+'1a',borderWidth:2.5,pointRadius:4,pointHoverRadius:7,tension:.3,fill:selectedYears.length===1}));
+  if(t&&m.higherIsBad){if(t.amber&&t.amber>0)ds.push({label:'Amber',data:Array(12).fill(t.amber),borderColor:'rgba(245,166,35,.5)',borderWidth:1.5,borderDash:[5,3],pointRadius:0,fill:false});if(t.red&&t.red>0)ds.push({label:'Red',data:Array(12).fill(t.red),borderColor:'rgba(255,77,77,.5)',borderWidth:1.5,borderDash:[5,3],pointRadius:0,fill:false});}
+  // Forecast
+  const fcD=Array(12).fill(null);
+  if(data[yr]&&m.higherIsBad){const vals=data[yr].map(r=>parseFloat(r[m.key])||0);if(vals.length>=3){const l3=vals.slice(-3);const sl=(l3[2]-l3[0])/2;const fc=Math.max(0,+(l3[2]+sl).toFixed(2));fcD[vals.length-1]=vals[vals.length-1];if(vals.length<12)fcD[vals.length]=fc;}}
+  if(fcD.some(v=>v!==null))ds.push({label:'Forecast',data:fcD,borderColor:'rgba(139,127,245,.7)',borderWidth:2,borderDash:[4,4],pointRadius:5,pointBackgroundColor:'rgba(139,127,245,.8)',fill:false,tension:0});
+  if(trendChart)trendChart.destroy();
+  trendChart=new Chart(document.getElementById('trend-chart'),{type:'line',data:{labels:MONTHS,datasets:ds},options:{...cOpts(),interaction:{mode:'index',intersect:false}}});
+  document.getElementById('chart-legend').innerHTML=selectedYears.map((y,i)=>{const c=YCOLS[years().indexOf(y)%YCOLS.length];return`<div class="legend-item"><div class="legend-dot" style="background:${c}"></div>${y}</div>`;}).join('')+(t&&m.higherIsBad&&t.amber&&t.amber>0?`<div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div>Amber: ${t.amber}</div>`:'')+(t&&m.higherIsBad&&t.red&&t.red>0?`<div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>Red: ${t.red}</div>`:'')+`<div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div>Forecast</div><div class="legend-item" style="margin-left:auto">${m.higherIsBad?'<span style="color:var(--green)">Lower = Safer ↓</span>':'<span style="color:var(--blue)">Higher = Better ↑</span>'}</div>`;
+}
+
+function renderBarChart(){
+  const m=METRICS.find(x=>x.key===activeMetric);if(!m) return;
+  document.getElementById('bar-title').textContent=m.icon+' '+m.label+' — Annual';
+  if(barChart)barChart.destroy();
+  barChart=new Chart(document.getElementById('bar-chart'),{type:'bar',data:{labels:years().map(String),datasets:[{label:m.label,data:years().map(y=>+(periodSum(m.key,y).toFixed(2))),backgroundColor:years().map((y,i)=>YCOLS[i%YCOLS.length]+'88'),borderColor:years().map((y,i)=>YCOLS[i%YCOLS.length]),borderWidth:1.5,borderRadius:5}]},options:{...cOpts({scales:{x:{grid:{display:false},ticks:{color:'#4a5a72',font:{size:11}},border:{display:false}},y:{grid:{color:'rgba(30,45,69,.28)'},ticks:{color:'#4a5a72',font:{size:11}},border:{display:false},beginAtZero:true}}})}});
+}
+
+function renderMomChart(){
+  const m=METRICS.find(x=>x.key===activeMetric);if(!m) return;
+  const yr=viewYear;if(!data[yr]||data[yr].length<2){if(momChart)momChart.destroy();return;}
+  const vals=data[yr].map(r=>parseFloat(r[m.key])||0);
+  const changes=vals.slice(1).map((v,i)=>+(v-vals[i]).toFixed(2));
+  const colors=changes.map(c=>c===0?'rgba(74,90,114,.5)':c>0?(m.higherIsBad?'rgba(255,77,77,.7)':'rgba(34,200,122,.7)'):(m.higherIsBad?'rgba(34,200,122,.7)':'rgba(255,77,77,.7)'));
+  if(momChart)momChart.destroy();
+  momChart=new Chart(document.getElementById('mom-chart'),{type:'bar',data:{labels:MONTHS.slice(1),datasets:[{label:'Change',data:changes,backgroundColor:colors,borderRadius:4}]},options:{...cOpts({plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(26,34,53,.97)',borderColor:'#2a3d5a',borderWidth:1,titleColor:'#7a8ba8',bodyColor:'#e8edf5',padding:11,callbacks:{label:c=>`${c.raw>=0?'+':''}${c.raw}`}}}})}});
+}
+
+// ── ANALYSIS ───────────────────────────────────────────────────
+function renderAnalysis(){
+  autoCalcLTIR();
+  renderLL();renderAnomalyPanel();renderHeatmap();renderRadar();renderWorst();
+}
+
+function renderLL(){
+  const yr=viewYear;
+  const lag=METRICS.filter(m=>!m.leading&&m.higherIsBad);
+  const lead=METRICS.filter(m=>m.leading);
+  const mL=Math.max(...lag.map(m=>periodSum(m.key,yr)),1);
+  const mLe=Math.max(...lead.map(m=>periodSum(m.key,yr)),1);
+  function rows(list,mx){return list.map(m=>{const v=periodSum(m.key,yr);const s=getStatus(m.key,v);const c=s==='red'?'var(--red)':s==='amber'?'var(--amber)':s==='green'?'var(--green)':'var(--blue)';return`<div class="ll-row"><span style="font-size:14px;flex-shrink:0">${m.icon}</span><div class="ll-name" title="${m.label}">${m.label}</div><div class="ll-bar-bg"><div class="ll-bar-fill" style="width:${Math.min(100,(v/mx)*100)}%;background:${c}"></div></div><div class="ll-val" style="color:${c}">${fmt(v)}</div></div>`;}).join('');}
+  document.getElementById('ll-grid').innerHTML=`<div class="ll-panel"><div class="ll-title" style="color:var(--red)">⛔ Lagging Indicators</div><div class="ll-sub">Reactive — measure harm already occurred. Lower = better.</div>${rows(lag,mL)}</div><div class="ll-panel"><div class="ll-title" style="color:var(--green)">✅ Leading Indicators</div><div class="ll-sub">Proactive — prevent incidents before they happen. Higher = better.</div>${rows(lead,mLe)}</div>`;
+}
+
+function renderAnomalyPanel(){
+  const yr=viewYear;const a=detectAnomalies(yr);
+  const hdr=`<div class="anomaly-hdr"><span style="font-weight:600;font-size:14px">⚡ Anomaly Detection</span><span style="font-size:12px;color:var(--muted)">${a.length} found</span></div>`;
+  const body=a.length===0?`<div class="no-breaches">✅ No anomalies — no metric has a value more than 2× its own average.</div>`:a.map(x=>`<div class="anomaly-entry"><div class="be-dot" style="background:var(--purple)"></div><div class="be-metric">${x.metric.icon} ${x.metric.label}</div><div class="be-detail">${x.month}: <strong style="color:var(--purple)">${x.value}</strong> — avg: ${x.avg} (${(x.value/x.avg).toFixed(1)}×)</div><span class="be-badge" style="background:rgba(139,127,245,.15);color:#b8b0f8">ANOMALY</span></div>`).join('');
+  document.getElementById('anomaly-panel').innerHTML=hdr+body;
+}
+
+function renderHeatmap(){
+  const yr=viewYear;const months=periodMonths();
+  const hmM=METRICS.filter(m=>m.higherIsBad&&m.group!=='rates');
+  document.getElementById('heatmap').style.gridTemplateColumns=`110px repeat(${months.length},1fr)`;
+  const anom=detectAnomalies(yr);
+  let html='<div class="hm-header"></div>'+months.map(i=>`<div class="hm-header">${MONTHS[i]}</div>`).join('');
+  hmM.forEach(m=>{
+    const vals=data[yr]?data[yr].map(r=>parseFloat(r[m.key])||0):Array(12).fill(0);
+    html+=`<div class="hm-label" title="${m.desc}">${m.icon} ${m.label}</div>`;
+    months.forEach(i=>{
+      const v=vals[i];const t=TARGETS[m.key];
+      const isA=anom.some(a=>a.metric.key===m.key&&a.monthIdx===i);
+      let cls='hm-0';if(v>0){if(isA)cls='hm-anomaly';else if(t&&t.red&&t.red>0&&v>=t.red)cls='hm-red';else if(t&&t.amber&&t.amber>0&&v>=t.amber)cls='hm-amber';else cls='hm-green';}
+      html+=`<div class="hm-cell ${cls}" title="${m.label} ${MONTHS[i]}: ${v}">${v||''}</div>`;
+    });
+  });
+  document.getElementById('heatmap').innerHTML=html;
+}
+
+function renderRadar(){
+  const yr=viewYear;
+  const cats=['Incidents','Rates','Training','Compliance','Workforce'];
+  const scores=cats.map(cat=>{const ml=METRICS.filter(m=>m.group===cat.toLowerCase());if(!ml.length)return 100;let sc=100;ml.forEach(m=>{if(!m.higherIsBad)return;const s=getStatus(m.key,periodSum(m.key,yr));if(s==='red')sc-=25;else if(s==='amber')sc-=10;});return Math.max(0,sc);});
+  if(radarChart)radarChart.destroy();
+  radarChart=new Chart(document.getElementById('radar-chart'),{type:'radar',data:{labels:cats,datasets:[{label:'Score',data:scores,backgroundColor:'rgba(59,158,255,.12)',borderColor:'rgba(59,158,255,.65)',borderWidth:2,pointBackgroundColor:'#3b9eff',pointRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(26,34,53,.97)',borderColor:'#2a3d5a',borderWidth:1,titleColor:'#7a8ba8',bodyColor:'#e8edf5',padding:11}},scales:{r:{grid:{color:'rgba(30,45,69,.4)'},ticks:{color:'#4a5a72',backdropColor:'transparent',font:{size:10}},pointLabels:{color:'#7a8ba8',font:{size:11}},min:0,max:100}}}});
+}
+
+function renderWorst(){
+  const yr=viewYear;const months=periodMonths();
+  const ks=['lwc','mtc','firstAid','nearMiss','fireIncidents','equipmentIncidents','vehicleIncidents'];
+  const scores=months.map(i=>{const r=data[yr]?data[yr][i]:{};return ks.reduce((s,k)=>s+(parseFloat(r[k])||0),0);});
+  const mx=Math.max(...scores,1);
+  const colors=scores.map(s=>{const p=s/mx;return p>.6?'rgba(255,77,77,.75)':p>.3?'rgba(245,166,35,.75)':s>0?'rgba(34,200,122,.65)':'rgba(59,158,255,.25)';});
+  if(worstChart)worstChart.destroy();
+  worstChart=new Chart(document.getElementById('worst-chart'),{type:'bar',data:{labels:months.map(i=>MONTHS[i]),datasets:[{label:'Score',data:scores,backgroundColor:colors,borderRadius:5}]},options:{...cOpts({plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(26,34,53,.97)',borderColor:'#2a3d5a',borderWidth:1,titleColor:'#7a8ba8',bodyColor:'#e8edf5',padding:11,callbacks:{label:c=>`Score: ${c.raw}`}}}})}});
+}
+
+// ── ALERTS ─────────────────────────────────────────────────────
+function renderAlerts(){renderBreachLog();renderTargetProgress();}
+
+function renderBreachLog(){
+  const yr=viewYear;const breaches=[];
+  METRICS.filter(m=>m.higherIsBad).forEach(m=>{const t=TARGETS[m.key];if(!t||(!t.amber&&!t.red))return;const v=periodSum(m.key,yr);const s=getStatus(m.key,v);if(s==='red'||s==='amber')breaches.push({m,v,s});});
+  const hdr=`<div class="breach-log-hdr"><span style="font-weight:600;font-size:14px">Threshold Breaches</span><span style="font-size:12px;color:var(--muted)">${breaches.length} active</span></div>`;
+  const body=breaches.length===0?`<div class="no-breaches">✅ No breaches — all monitored KPIs within targets.</div>`:breaches.map(({m,v,s})=>{const t=TARGETS[m.key];const lim=s==='red'?t.red:t.amber;const resp=t.responsible?` — ${t.responsible}`:'';return`<div class="breach-entry"><div class="be-dot" style="background:var(--${s})"></div><div class="be-metric">${m.icon} ${m.label}${resp}</div><div class="be-detail">YTD: <strong style="color:var(--text)">${v.toLocaleString()}</strong> — threshold: ${lim}</div><span class="be-badge ${s}">● ${statusLabel(s)}</span></div>`;}).join('');
+  document.getElementById('breach-log-container').innerHTML=`<div class="breach-log">${hdr}${body}</div>`;
+}
+
+function renderTargetProgress(){
+  const yr=viewYear;
+  const items=METRICS.filter(m=>m.higherIsBad).map(m=>{const t=TARGETS[m.key];if(!t||(!t.amber&&!t.red))return null;const v=periodSum(m.key,yr);const s=getStatus(m.key,v);const lim=t.red&&t.red>0?t.red:t.amber&&t.amber>0?t.amber*1.5:null;if(!lim)return null;const pct=Math.min(100,(v/lim)*100);const c=s==='red'?'var(--red)':s==='amber'?'var(--amber)':'var(--green)';return`<div class="tp-row"><div class="tp-icon">${m.icon}</div><div class="tp-name" title="${m.label}">${m.label}</div><div class="tp-bar-bg"><div class="tp-bar-fill" style="width:${pct}%;background:${c}"></div></div><div class="tp-val" style="color:${c}">${v} / ${lim}</div></div>`;}).filter(Boolean);
+  document.getElementById('target-progress').innerHTML=items.length?items.join(''):`<p style="color:var(--muted);font-size:13px;text-align:center;padding:16px">No targets set. <a onclick="switchView('data');setTimeout(()=>document.querySelectorAll('.stab')[1].click(),50)" style="cursor:pointer;color:var(--blue)">Set targets →</a></p>`;
+}
+
+function openWaModal(){document.getElementById('wa-preview').textContent=buildAlertText();document.getElementById('wa-overlay').classList.add('open');}
+function openWhatsApp(){window.open('https://wa.me/?text='+encodeURIComponent(buildAlertText()));}
+function copyAlertText(){navigator.clipboard.writeText(buildAlertText()).then(()=>{toast('Copied','ok');document.getElementById('wa-overlay').classList.remove('open');});}
+function copyAlertDirect(){navigator.clipboard.writeText(buildAlertText()).then(()=>toast('Alert text copied','ok'));}
+function openEmailAlert(){const d=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});window.open('mailto:?subject='+encodeURIComponent('HSE KPI Summary — '+d)+'&body='+encodeURIComponent(buildAlertText().replace(/\*/g,'')));}
+
+// ── EXPORT ─────────────────────────────────────────────────────
+function renderExport(){
+  const yr=viewYear;
+  document.getElementById('export-preview-table').innerHTML=`<div class="table-wrap"><div class="table-scroll"><table><thead><tr><th>Metric</th>${MONTHS.map(m=>`<th>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>${METRICS.map(m=>{const vals=data[yr]?data[yr].map(r=>parseFloat(r[m.key])||0):Array(12).fill(0);const tot=vals.reduce((s,v)=>s+v,0);return`<tr><td style="text-align:left;font-family:var(--font);font-weight:500">${m.icon} ${m.label}</td>${vals.map(v=>`<td class="${v>0?(m.higherIsBad?'vr':'vb'):'vz'}">${v}</td>`).join('')}<td style="font-weight:600">${tot.toLocaleString()}</td></tr>`;}).join('')}</tbody></table></div></div>`;
+}
+function exportCSV(){const yr=viewYear;let csv='Metric,'+MONTHS.join(',')+',Total\n';METRICS.forEach(m=>{const vals=data[yr]?data[yr].map(r=>parseFloat(r[m.key])||0):Array(12).fill(0);csv+=`"${m.label}",${vals.join(',')},${vals.reduce((s,v)=>s+v,0)}\n`;});downloadFile('hse_kpi_'+yr+'.csv','text/csv',csv);toast('CSV downloaded','ok');}
+function exportTargetsCSV(){let csv='Metric,Amber,Red,Responsible\n';METRICS.filter(m=>m.higherIsBad).forEach(m=>{const t=TARGETS[m.key]||{};csv+=`"${m.label}",${t.amber||''},${t.red||''},"${t.responsible||''}"\n`;});downloadFile('hse_targets.csv','text/csv',csv);toast('Targets downloaded','ok');}
+function openShareModal(){const payload={data,targets:TARGETS,settings};const enc=btoa(unescape(encodeURIComponent(JSON.stringify(payload))));document.getElementById('share-url').value=window.location.href.split('?')[0]+'?d='+enc;document.getElementById('share-overlay').classList.add('open');}
+function copyShareUrl(){navigator.clipboard.writeText(document.getElementById('share-url').value).then(()=>{toast('Link copied!','ok');document.getElementById('share-overlay').classList.remove('open');});}
+function openPrintModal(){
+  const yr=viewYear;const d=new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
+  const os=overallStatus();const oc={red:'#cc2222',amber:'#c47a00',green:'#1a7a50'};const ot={red:'CRITICAL',amber:'CAUTION',green:'All Clear'};
+  const br=METRICS.filter(m=>m.higherIsBad).filter(m=>{const t=TARGETS[m.key];return t&&(t.amber||t.red)&&getStatus(m.key,periodSum(m.key,yr))!=='green'&&getStatus(m.key,periodSum(m.key,yr))!=='blue';});
+  const si=[{key:'fatalities',label:'Fatalities'},{key:'lwc',label:'LWD Cases'},{key:'mtc',label:'MTC'},{key:'firstAid',label:'First Aid'},{key:'nearMiss',label:'Near Misses'},{key:'ltir',label:'LTIR'},{key:'totalHours',label:'Total Hours'},{key:'safeKmDriven',label:'Safe KM'},{key:'hseTraining',label:'Trainings'},{key:'toolboxTalks',label:'Toolbox Talks'},{key:'improvementNotices',label:'Imp. Notices'},{key:'daysWithoutAccident',label:'Safe Days'}];
+  const co=settings.company||'HSE';
+  document.getElementById('print-content').innerHTML=`<div class="print-preview"><h1>${co} — HSE KPI Report</h1><div class="pr-sub">Generated: ${d} | Year: ${yr} | Status: <strong style="color:${oc[os]}">${ot[os]}</strong></div><div class="pr-section"><div class="pr-sec-title">KPI Summary YTD ${yr}</div><div class="pr-grid">${si.map(s=>{const v=periodSum(s.key,yr);const st=getStatus(s.key,v);return`<div class="pr-item"><div class="pr-item-label">${s.label}</div><div class="pr-item-val ${st==='blue'?'':st}">${v.toLocaleString()}</div></div>`;}).join('')}</div></div>${br.length?`<div class="pr-section"><div class="pr-sec-title">Threshold Breaches</div><div class="pr-warn">${br.map(m=>{const v=periodSum(m.key,yr);const s=getStatus(m.key,v);const t=TARGETS[m.key];return`<p><strong>${m.icon} ${m.label}</strong>: ${v} (${s.toUpperCase()}, threshold: ${s==='red'?t.red:t.amber})</p>`;}).join('')}</div></div>`:`<div class="pr-section"><div class="pr-ok">✅ No threshold breaches.</div></div>`}<div class="pr-section"><div class="pr-sec-title">Monthly Breakdown</div><table style="width:100%;font-size:11px;border-collapse:collapse"><tr style="border-bottom:1px solid #eee">${['Month','Fatalities','LWC','MTC','First Aid','Near Miss','Fire','Equip','Vehicle','LTIR'].map(h=>`<th style="padding:4px 7px;text-align:right;color:#888;font-size:10px">${h}</th>`).join('')}</tr>${MONTHS.map((mo,i)=>{const r=data[yr]?data[yr][i]:{};return`<tr style="border-bottom:1px solid #f0f0f0"><td style="padding:4px 7px;font-weight:600">${mo}</td>${['fatalities','lwc','mtc','firstAid','nearMiss','fireIncidents','equipmentIncidents','vehicleIncidents','ltir'].map(k=>`<td style="padding:4px 7px;text-align:right;${(parseFloat(r[k])||0)>0?'color:#cc4444;font-weight:600':''}">${r[k]||0}</td>`).join('')}</tr>`;}).join('')}</table></div></div>`;
+  document.getElementById('print-overlay').classList.add('open');
+}
+
+// ── DATA MANAGER ───────────────────────────────────────────────
+function renderDataManager(){renderYearTabs();renderTable();}
+function renderYearTabs(){document.getElementById('year-tab-group').innerHTML=years().map(y=>`<div class="ytab"><button class="ytab-m${editYear===y?' on':''}" onclick="setEditYear(${y})">${y}</button><button class="ytab-d" onclick="removeYear(${y})">✕</button></div>`).join('');}
+function setEditYear(y){editYear=y;renderYearTabs();renderTable();}
+
+function renderTable(){
+  if(!data[editYear]) return;
+  autoCalcLTIR();
+  const anom=detectAnomalies(editYear);
+  document.getElementById('table-head').innerHTML=`<tr><th>MONTH</th>${METRICS.map(m=>`<th title="${m.desc}">${m.icon} ${m.label}${m.key==='ltir'?' 🔄':''}</th>`).join('')}<th>ACTIONS</th></tr>`;
+  document.getElementById('table-body').innerHTML=data[editYear].map((row,i)=>{
+    const isRep=reportingMonth===i,isFut=reportingMonth!==-1&&i>reportingMonth;
+    const cells=METRICS.map(m=>{const v=parseFloat(row[m.key])||0;const isA=anom.some(a=>a.metric.key===m.key&&a.monthIdx===i);const s=getStatus(m.key,v);let cls='vz';if(v>0)cls=isA?'v-anom':m.higherIsBad?(s==='red'?'vr':s==='amber'?'va':'vg'):'vb';return`<td class="${cls}">${fmt(row[m.key])}</td>`;}).join('');
+    return`<tr class="${isRep?'rep-hl':''}${isFut?' future-row':''}"><td>${MONTHS[i]}${isRep?' ◀':''}</td>${cells}<td><div class="tbl-act"><button class="btn-edit" onclick="openEdit(${editYear},${i})">✏ Edit</button><button class="btn-clr" onclick="confirmClear(${editYear},${i})">⊘ Clear</button></div></td></tr>`;
+  }).join('')+`<tr class="total-row"><td>TOTAL</td>${METRICS.map(m=>`<td>${periodSum(m.key,editYear).toLocaleString()}</td>`).join('')}<td></td></tr>`;
+}
+
+function renderTargets(){
+  const yr=viewYear;
+  const grps=[{key:'incidents',label:'Incidents'},{key:'rates',label:'Rates'},{key:'compliance',label:'Compliance'}];
+  let html='';
+  grps.forEach(g=>{
+    const list=METRICS.filter(m=>m.group===g.key&&m.higherIsBad);if(!list.length) return;
+    html+=`<tr class="tgt-sec-row"><td colspan="7">${g.label}</td></tr>`;
+    html+=list.map(m=>{const t=TARGETS[m.key]||{amber:null,red:null,responsible:''};const tot=periodSum(m.key,yr);const s=getStatus(m.key,tot);return`<tr><td><span style="font-size:15px;margin-right:7px">${m.icon}</span><strong>${m.label}</strong><div style="font-size:11px;color:var(--hint);margin-top:1px">${m.desc}</div></td><td><span style="font-size:11px;padding:3px 9px;border-radius:20px;background:rgba(255,77,77,.1);color:#ff8080;font-weight:600">Higher = Worse ↑</span></td><td><input class="tgt-in ai" type="number" min="0" step="any" id="tgt-a-${m.key}" value="${t.amber&&t.amber>0?t.amber:''}" placeholder="e.g. 3"></td><td><input class="tgt-in ri" type="number" min="0" step="any" id="tgt-r-${m.key}" value="${t.red&&t.red>0?t.red:''}" placeholder="e.g. 5"></td><td><input class="tgt-in-name" type="text" id="tgt-n-${m.key}" value="${t.responsible||''}" placeholder="Name…"></td><td style="font-family:var(--mono);font-weight:700">${tot.toLocaleString()}</td><td><span class="c-badge ${s}">● ${statusLabel(s)}</span></td></tr>`;}).join('');
+  });
+  document.getElementById('tgt-body').innerHTML=html;
+}
+
+function saveTargets(){
+  METRICS.filter(m=>m.higherIsBad).forEach(m=>{
+    const a=parseFloat(document.getElementById('tgt-a-'+m.key)?.value)||0;
+    const r=parseFloat(document.getElementById('tgt-r-'+m.key)?.value)||0;
+    const n=document.getElementById('tgt-n-'+m.key)?.value||'';
+    TARGETS[m.key]={amber:a>0?a:null,red:r>0?r:null,responsible:n};
+  });
+  saveToStorage();toast('Targets saved','ok');
+  renderTargets();renderTable();
+  if(document.getElementById('view-dashboard').classList.contains('on'))renderDashboard();
+  if(document.getElementById('view-alerts').classList.contains('on'))renderAlerts();
+  if(document.getElementById('view-analysis').classList.contains('on'))renderAnalysis();
+}
+
+// ── EDIT / CLEAR ───────────────────────────────────────────────
+function openEdit(year,idx){
+  editYear=year;editMonthIdx=idx;
+  document.getElementById('edit-title').textContent=`EDIT — ${MONTHS[idx]} ${year}`;
+  const row=data[year][idx];
+  document.getElementById('edit-fields').innerHTML=METRICS.map(m=>`<div class="ef"><label>${m.icon} ${m.label}${m.key==='ltir'?' (auto)':''}</label><input type="number" id="ef-${m.key}" value="${row[m.key]??0}" min="0" step="any" ${m.key==='ltir'?'style="opacity:.5" title="Auto-calculated"':''}></div>`).join('');
+  document.getElementById('edit-overlay').classList.add('open');
+}
+function closeModal(){document.getElementById('edit-overlay').classList.remove('open');editMonthIdx=null;}
+function saveEdit(){
+  if(editMonthIdx===null) return;
+  const row={month:MONTHS[editMonthIdx]};
+  METRICS.forEach(m=>{row[m.key]=parseFloat(document.getElementById('ef-'+m.key).value)||0;});
+  data[editYear][editMonthIdx]=row;autoCalcLTIR();closeModal();
+  toast('Saved — '+MONTHS[editMonthIdx]+' '+editYear,'ok');
+  renderTable();saveToStorage();
+  if(document.getElementById('view-dashboard').classList.contains('on'))renderDashboard();
+  if(document.getElementById('view-analysis').classList.contains('on'))renderAnalysis();
+  if(document.getElementById('view-alerts').classList.contains('on'))renderAlerts();
+}
+function confirmClear(year,idx){confirmPending={year,idx};document.getElementById('confirm-text').textContent=`All values for ${MONTHS[idx]} ${year} will be reset to zero.`;document.getElementById('confirm-overlay').classList.add('open');}
+function closeConfirm(){document.getElementById('confirm-overlay').classList.remove('open');confirmPending=null;}
+function doClear(){if(!confirmPending)return;const{year,idx}=confirmPending;data[year][idx]=METRICS.reduce((o,m)=>({...o,[m.key]:0}),{month:MONTHS[idx]});closeConfirm();toast('Row cleared','ok');autoCalcLTIR();renderTable();saveToStorage();if(document.getElementById('view-dashboard').classList.contains('on'))renderDashboard();}
+function addYear(){const y=parseInt(document.getElementById('new-year-input').value);if(!y||isNaN(y)||data[y]){toast('Invalid or duplicate year','err');return;}data[y]=MONTHS.map(m=>METRICS.reduce((o,met)=>({...o,[met.key]:0}),{month:m}));selectedYears=[...selectedYears,y];editYear=y;viewYear=y;document.getElementById('new-year-input').value='';toast('Year '+y+' added','ok');renderDataManager();saveToStorage();}
+function removeYear(y){if(years().length<=1){toast('Cannot remove last year','err');return;}delete data[y];selectedYears=selectedYears.filter(x=>x!==y);if(editYear===y)editYear=latestYear();toast('Year '+y+' removed','ok');renderDataManager();saveToStorage();if(document.getElementById('view-dashboard').classList.contains('on'))renderDashboard();}
+
+// ── INIT ───────────────────────────────────────────────────────
+(function(){
+  // Theme
+  const th=localStorage.getItem('hse-theme')||'dark';
+  document.documentElement.setAttribute('data-theme',th);
+  document.getElementById('theme-btn').textContent=th==='dark'?'🌙':'☀️';
+  // Load saved data
+  try{
+    const raw=localStorage.getItem('hse-kpi-local');
+    if(raw){const p=JSON.parse(raw);if(p.data){data=p.data;selectedYears=years();editYear=latestYear();viewYear=latestYear();}if(p.TARGETS)TARGETS=p.TARGETS;if(p.settings)settings=p.settings;}
+  }catch(e){}
+  if(settings.company||settings.dept)applySettings();
+  autoCalcLTIR();
+  renderDashboard();
+})();
+</script>
+</body>
+</html>
